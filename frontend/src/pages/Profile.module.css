@@ -1,0 +1,1455 @@
+.page {
+  min-height: 100vh;
+  background: #040900;
+  color: #fff;
+  padding: 70px 24px 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+.container {
+  width: 100%;
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ── Top Header Row ────────────────────────────────────── */
+.headerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(80, 100, 60, 0.25);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pageTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 30px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  margin: 0;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 3px;
+}
+
+.headerSub {
+  font-size: 13px;
+  color: #8fa57f;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-top: 6px;
+  display: block;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── Profile Switcher Pills Bar ────────────────────────── */
+.switcherBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.switcherLabel {
+  font-size: 12px;
+  font-weight: 800;
+  color: #6a7e5d;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.profilesPillsRow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+  overflow-x: auto;
+}
+
+.profilePill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(18, 25, 14, 0.6);
+  border: 1.5px solid rgba(75, 95, 60, 0.4);
+  border-radius: 4px;
+  color: #8fa57f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.profilePill:hover {
+  border-color: #a5c890;
+  color: #dcebcc;
+  background: rgba(40, 55, 30, 0.4);
+}
+
+.profilePillActive {
+  background: #dcebcc;
+  color: #040900;
+  border-color: #dcebcc;
+  font-weight: 900;
+  box-shadow: 0 0 14px rgba(120, 200, 80, 0.3);
+}
+
+.profilePillActive .pillSub {
+  color: #1a2a10;
+}
+
+.pillEmoji {
+  font-size: 15px;
+}
+
+.pillSub {
+  font-size: 11px;
+  opacity: 0.85;
+  margin-left: 2px;
+}
+
+.addProfilePillBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: transparent;
+  border: 1.5px dashed rgba(100, 125, 80, 0.6);
+  border-radius: 4px;
+  color: #dcebcc;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.addProfilePillBtn:hover {
+  border-color: #7fff00;
+  color: #7fff00;
+  background: rgba(100, 125, 80, 0.15);
+}
+
+/* ── Hero Profile Card ─────────────────────────────────── */
+.heroCard {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  background: rgba(20, 28, 14, 0.7);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+}
+
+.avatarCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.avatarRing {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: rgba(15, 22, 10, 0.9);
+  border: 2.5px solid #54f00b;
+  box-shadow: 0 0 20px rgba(84, 240, 11, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46px;
+  user-select: none;
+}
+
+.avatarChangeBtn {
+  background: rgba(40, 55, 30, 0.6);
+  border: 1px solid rgba(100, 125, 80, 0.5);
+  border-radius: 3px;
+  color: #dcebcc;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.avatarChangeBtn:hover {
+  border-color: #dcebcc;
+  color: #ffffff;
+}
+
+.heroInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.athleteName {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
+.verifiedBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #54f00b;
+  color: #040900;
+  font-size: 12px;
+  font-weight: 900;
+  title: 'Подтвержденный атлет';
+}
+
+.usernameText {
+  font-size: 13px;
+  color: #8fa57f;
+  font-weight: 500;
+}
+
+.badgesList {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.badgeChip {
+  background: rgba(30, 42, 20, 0.7);
+  border: 1px solid rgba(100, 125, 80, 0.4);
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #dcebcc;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.badgeChipHighlight {
+  background: rgba(84, 240, 11, 0.15);
+  border-color: #54f00b;
+  color: #bbf276;
+  font-weight: 800;
+}
+
+.bioText {
+  font-size: 13px;
+  color: #c8d8b8;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.heroActions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.editProfileBtn {
+  background: #dcebcc;
+  border: none;
+  border-radius: 3px;
+  color: #040900;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 10px 18px;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.editProfileBtn:hover {
+  background: #c2e0a4;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(180, 230, 140, 0.35);
+}
+
+.allProfilesBtn {
+  background: transparent;
+  border: 1px solid rgba(100, 125, 80, 0.6);
+  border-radius: 3px;
+  color: #e5f0dc;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 18px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.allProfilesBtn:hover {
+  border-color: #dcebcc;
+  color: #ffffff;
+  background: rgba(100, 125, 80, 0.15);
+}
+
+/* ── 4-Col Key Stats Box ───────────────────────────────── */
+.statsCard {
+  display: flex;
+  align-items: center;
+  background: rgba(20, 28, 14, 0.7);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 16px 0;
+  width: 100%;
+}
+
+.statColumn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.statLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8fa57f;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.statValue {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.statDivider {
+  width: 1px;
+  height: 44px;
+  background: rgba(80, 100, 60, 0.35);
+}
+
+/* ── Navigation Tabs ───────────────────────────────────── */
+.tabsRow {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.navTab {
+  flex: 1;
+  padding: 12px 14px;
+  background: transparent;
+  border: 1px solid rgba(100, 125, 80, 0.6);
+  border-radius: 3px;
+  color: #e5f0dc;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.navTab:hover {
+  border-color: #dcebcc;
+}
+
+.navTabActive {
+  background: #dcebcc;
+  color: #040900;
+  border-color: #dcebcc;
+  font-weight: 900;
+  box-shadow: 0 0 14px rgba(120, 200, 80, 0.25);
+}
+
+/* ── Section Containers & Cards ────────────────────────── */
+.tabContent {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.card {
+  background: rgba(20, 28, 14, 0.7);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+}
+
+.cardHeaderRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cardTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.cardSubTitle {
+  font-size: 12px;
+  color: #8fa57f;
+  margin-top: 2px;
+}
+
+/* ── TAB 1: Activity Heatmap & Muscle Breakdown ────────── */
+.heatmapSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.heatmapWeekDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.heatmapDayName {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8fa57f;
+  text-transform: uppercase;
+}
+
+.heatmapGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+
+.heatmapCell {
+  aspect-ratio: 2.2 / 1;
+  background: rgba(18, 25, 14, 0.6);
+  border: 1px solid rgba(70, 90, 50, 0.35);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6a7e5d;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.heatmapCell:hover {
+  transform: scale(1.05);
+  border-color: #a5c890;
+}
+
+.heatmapCellActive {
+  background: #54f00b;
+  border-color: #54f00b;
+  color: #040900;
+  font-weight: 900;
+  box-shadow: 0 0 10px rgba(84, 240, 11, 0.4);
+}
+
+.heatmapLegend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  color: #8fa57f;
+  margin-top: 4px;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.legendDotActive {
+  background: #54f00b;
+}
+
+.legendDotRest {
+  background: rgba(18, 25, 14, 0.6);
+  border: 1px solid rgba(70, 90, 50, 0.35);
+}
+
+/* Muscle Distribution Bars */
+.muscleDistList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.muscleDistRow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.muscleDistHeader {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.muscleDistName {
+  color: #e5f0dc;
+}
+
+.muscleDistMeta {
+  color: #8fa57f;
+}
+
+.muscleDistBarBg {
+  width: 100%;
+  height: 8px;
+  background: rgba(30, 42, 20, 0.6);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.muscleDistBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, #7fff00 0%, #bbf276 100%);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+/* Quick Links Grid (Plan & KBZHU) */
+.quickLinksGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.quickLinkCard {
+  background: rgba(20, 28, 14, 0.7);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.quickLinkTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.quickLinkDesc {
+  font-size: 13px;
+  color: #8fa57f;
+  line-height: 1.4;
+}
+
+.quickLinkBtn {
+  background: transparent;
+  border: 1px solid rgba(100, 125, 80, 0.6);
+  border-radius: 3px;
+  color: #dcebcc;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+  text-decoration: none;
+  display: block;
+}
+
+.quickLinkBtn:hover {
+  background: #dcebcc;
+  color: #040900;
+  border-color: #dcebcc;
+}
+
+/* ── TAB 2: Anthropometrics & Measurements ─────────────── */
+.weightGoalBox {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 16px;
+  align-items: center;
+  background: rgba(14, 20, 10, 0.6);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 16px;
+}
+
+.weightMetricCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.weightMetricLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8fa57f;
+}
+
+.weightMetricVal {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.weightProgressCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weightProgressLabel {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #bbf276;
+}
+
+.weightProgressBarBg {
+  width: 100%;
+  height: 10px;
+  background: rgba(30, 42, 20, 0.6);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.weightProgressBarFill {
+  height: 100%;
+  background: #54f00b;
+  border-radius: 3px;
+}
+
+/* BMI Card */
+.bmiCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(18, 25, 14, 0.6);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 14px 18px;
+  gap: 16px;
+}
+
+.bmiValueGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.bmiVal {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 26px;
+  font-weight: 900;
+  color: #7fff00;
+}
+
+.bmiUnit {
+  font-size: 13px;
+  color: #8fa57f;
+}
+
+.bmiBadge {
+  padding: 4px 12px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.bmiBadgeGood {
+  background: rgba(84, 240, 11, 0.2);
+  border: 1px solid #54f00b;
+  color: #bbf276;
+}
+
+.bmiBadgeWarning {
+  background: rgba(255, 193, 7, 0.2);
+  border: 1px solid #ffc107;
+  color: #ffe082;
+}
+
+/* Girth Measurements Grid */
+.measurementsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.measureTile {
+  background: rgba(18, 25, 14, 0.6);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 3px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.measureTile:hover {
+  border-color: #a5c890;
+  transform: translateY(-2px);
+}
+
+.measureLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8fa57f;
+  text-transform: uppercase;
+}
+
+.measureVal {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.measureDelta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #54f00b;
+}
+
+/* History Table */
+.historyTableWrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.historyTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.historyTable th {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(80, 100, 60, 0.4);
+  color: #8fa57f;
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.historyTable td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(80, 100, 60, 0.2);
+  color: #e5f0dc;
+}
+
+.historyTable tr:hover td {
+  background: rgba(40, 55, 30, 0.2);
+}
+
+/* ── TAB 3: Personal Records (1RM) ─────────────────────── */
+.formulaInfoBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(18, 25, 14, 0.6);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 3px;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: #8fa57f;
+}
+
+.formulaHighlight {
+  color: #dcebcc;
+  font-weight: 700;
+}
+
+.recordsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.recordCard {
+  background: rgba(18, 25, 14, 0.7);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.recordCard:hover {
+  border-color: #a5c890;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.recordHeaderRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.recordExerciseName {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.recordCategoryTag {
+  background: rgba(40, 55, 30, 0.6);
+  border: 1px solid rgba(100, 125, 80, 0.4);
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8fa57f;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.recordNumbersRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(10, 15, 8, 0.7);
+  border-radius: 3px;
+}
+
+.recordBestSet {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e5f0dc;
+}
+
+.record1RM {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.record1RMLabel {
+  font-size: 11px;
+  color: #8fa57f;
+  font-weight: 700;
+}
+
+.record1RMVal {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 19px;
+  font-weight: 900;
+  color: #54f00b;
+}
+
+.recordFooterRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #6a7e5d;
+}
+
+.recordDeleteBtn {
+  background: transparent;
+  border: none;
+  color: #ff6b6b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 2px;
+  transition: all 0.15s ease;
+  opacity: 0.65;
+}
+
+.recordDeleteBtn:hover {
+  opacity: 1;
+  background: rgba(255, 107, 107, 0.15);
+}
+
+/* ── TAB 4: All Profiles Directory ─────────────────────── */
+.allProfilesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.profileDirectoryCard {
+  background: rgba(20, 28, 14, 0.7);
+  border: 1px solid rgba(80, 100, 60, 0.35);
+  border-radius: 4px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.profileDirectoryCard:hover {
+  border-color: #a5c890;
+}
+
+.profileDirectoryCardActive {
+  border-color: #54f00b;
+  box-shadow: 0 0 16px rgba(84, 240, 11, 0.2);
+}
+
+.activeProfileBadge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #54f00b;
+  color: #040900;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 2px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.dirCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dirAvatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(15, 22, 10, 0.9);
+  border: 2px solid #54f00b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.dirNames {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dirName {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.dirUsername {
+  font-size: 12px;
+  color: #8fa57f;
+}
+
+.dirMetricsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px;
+  background: rgba(14, 20, 10, 0.6);
+  border-radius: 3px;
+  text-align: center;
+}
+
+.dirMetricCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dirMetricLabel {
+  font-size: 10px;
+  color: #8fa57f;
+  text-transform: uppercase;
+}
+
+.dirMetricVal {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.dirActionsRow {
+  display: flex;
+  gap: 8px;
+}
+
+.selectProfileBtn {
+  flex: 1;
+  padding: 9px;
+  background: #dcebcc;
+  border: none;
+  border-radius: 3px;
+  color: #040900;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.selectProfileBtn:hover:not(:disabled) {
+  background: #c2e0a4;
+}
+
+.selectProfileBtn:disabled {
+  background: rgba(40, 55, 30, 0.5);
+  color: #6a7e5d;
+  cursor: default;
+}
+
+.deleteProfileBtn {
+  padding: 9px 12px;
+  background: transparent;
+  border: 1px solid rgba(220, 80, 80, 0.4);
+  border-radius: 3px;
+  color: #ff6b6b;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.deleteProfileBtn:hover {
+  background: rgba(220, 80, 80, 0.15);
+  border-color: #ff6b6b;
+}
+
+.createProfileCard {
+  border: 2px dashed rgba(100, 125, 80, 0.5);
+  background: rgba(18, 25, 14, 0.4);
+  border-radius: 4px;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-height: 220px;
+}
+
+.createProfileCard:hover {
+  border-color: #7fff00;
+  background: rgba(40, 55, 30, 0.3);
+  transform: translateY(-2px);
+}
+
+.createProfileIcon {
+  font-size: 36px;
+  color: #7fff00;
+}
+
+.createProfileTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 900;
+  color: #dcebcc;
+}
+
+.createProfileSub {
+  font-size: 12px;
+  color: #8fa57f;
+  text-align: center;
+}
+
+/* ── MODALS (Exact design as in Calories.jsx) ───────────── */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 9, 0, 0.85);
+  backdrop-filter: blur(6px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.modalCard {
+  background: #0d140a;
+  border: 1.5px solid #4a5c3d;
+  border-radius: 4px;
+  padding: 28px;
+  width: 100%;
+  max-width: 540px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(84, 240, 11, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modalTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
+.modalCloseBtn {
+  background: transparent;
+  border: none;
+  color: #8fa57f;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+
+.modalCloseBtn:hover {
+  color: #ffffff;
+}
+
+.modalSubheading {
+  font-size: 13px;
+  color: #8fa57f;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formGroup label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8fa57f;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.formRow2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.formRow3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.formInput,
+.formSelect,
+.formTextarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(20, 28, 14, 0.85);
+  border: 1px solid #4a5c3d;
+  border-radius: 3px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.formTextarea {
+  resize: vertical;
+  min-height: 60px;
+}
+
+.formInput:focus,
+.formSelect:focus,
+.formTextarea:focus {
+  border-color: #54f00b;
+  box-shadow: 0 0 8px rgba(84, 240, 11, 0.3);
+}
+
+.avatarPickerRow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.avatarOptionBtn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(20, 28, 14, 0.85);
+  border: 1.5px solid #4a5c3d;
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.avatarOptionBtn:hover {
+  border-color: #a5c890;
+  transform: scale(1.1);
+}
+
+.avatarOptionSelected {
+  border-color: #54f00b;
+  background: rgba(84, 240, 11, 0.2);
+  box-shadow: 0 0 10px rgba(84, 240, 11, 0.4);
+}
+
+.calcLiveBox {
+  background: rgba(14, 20, 10, 0.8);
+  border: 1px solid rgba(84, 240, 11, 0.4);
+  border-radius: 3px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calcLiveLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #bbf276;
+}
+
+.calcLiveVal {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #54f00b;
+}
+
+.formActions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.cancelBtn {
+  flex: 1;
+  padding: 12px;
+  background: #3a4a2e;
+  border: none;
+  border-radius: 3px;
+  color: #dcebcc;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.cancelBtn:hover {
+  background: #485c3b;
+}
+
+.submitBtn {
+  flex: 1;
+  padding: 12px;
+  background: #54f00b;
+  border: none;
+  border-radius: 3px;
+  color: #040900;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.submitBtn:hover {
+  background: #6eff1a;
+  box-shadow: 0 0 14px rgba(84, 240, 11, 0.45);
+}
+
+/* ── Toast Alert ───────────────────────────────────────── */
+.toastNotice {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: #54f00b;
+  color: #040900;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 12px 20px;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(84, 240, 11, 0.4);
+  z-index: 2000;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ── Responsive media queries ──────────────────────────── */
+@media (max-width: 860px) {
+  .heroCard {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .nameRow {
+    justify-content: center;
+  }
+
+  .badgesList {
+    justify-content: center;
+  }
+
+  .heroActions {
+    flex-direction: row;
+    width: 100%;
+  }
+
+  .editProfileBtn,
+  .allProfilesBtn {
+    flex: 1;
+  }
+
+  .weightGoalBox {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .quickLinksGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .formRow2,
+  .formRow3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 60px 14px 60px;
+  }
+
+  .pageTitle {
+    font-size: 24px;
+  }
+
+  .statsCard {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .statColumn {
+    flex: 1 1 40%;
+  }
+
+  .statDivider {
+    display: none;
+  }
+
+  .tabsRow {
+    gap: 6px;
+  }
+
+  .navTab {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+}
