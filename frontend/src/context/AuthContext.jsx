@@ -1,199 +1,339 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { DEFAULT_PROFILE_TEMPLATE, createInitialProfile } from '../data/profilesData'
-
-const STORAGE_ACCOUNT_KEY = 'wout_single_account_v1'
-const STORAGE_SESSION_KEY = 'wout_auth_logged_in_v1'
+import { getAuthToken, setAuthToken } from '../api/client'
+import { authApi, profileApi, nutritionApi, workoutApi } from '../api/woutApi'
 
 const AuthContext = createContext(null)
 
-function loadStoredAccount() {
-  try {
-    const saved = localStorage.getItem(STORAGE_ACCOUNT_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved)
-      if (parsed && parsed.profile && parsed.email) {
-        return parsed
-      }
-    }
-  } catch (e) {
-    console.error('Failed to load account:', e)
-  }
-  return null
+function formatShortRuDate(isoOrDate) {
+  if (!isoOrDate) return 'Сегодня'
+  const d = new Date(isoOrDate)
+  if (Number.isNaN(d.getTime())) return String(isoOrDate)
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function loadSessionFlag() {
-  try {
-    return localStorage.getItem(STORAGE_SESSION_KEY) === 'true'
-  } catch {
-    return false
+function formatNumericRuDate(isoOrDate) {
+  if (!isoOrDate) return new Date().toLocaleDateString('ru-RU')
+  const d = new Date(isoOrDate)
+  if (Number.isNaN(d.getTime())) return String(isoOrDate)
+  return d.toLocaleDateString('ru-RU')
+}
+
+function buildActivityGrid(activityLogs = []) {
+  const byDate = new Map(activityLogs.map((l) => [l.date, l.workoutsCount > 0 ? 1 : 0]))
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const matrix = []
+  const dates = []
+  // 28 days ending today, arranged as 4 weeks x 7 days
+  for (let w = 0; w < 4; w++) {
+    const row = []
+    const dateRow = []
+    for (let d = 0; d < 7; d++) {
+      const offsetDays = (3 - w) * 7 + (6 - d)
+      const cellDate = new Date(today)
+      cellDate.setDate(today.getDate() - offsetDays)
+      const iso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`
+      row.push(byDate.get(iso) || 0)
+      dateRow.push(iso)
+    }
+    matrix.push(row)
+    dates.push(dateRow)
+  }
+  return { matrix, dates }
+}
+
+const MUSCLE_LABELS = {
+  chest: 'Грудные мышцы',
+  lats: 'Спина и широчайшие',
+  shoulders: 'Дельты и плечи',
+  biceps: 'Бицепс',
+  triceps: 'Трицепс',
+  core: 'Кор и пресс',
+}
+
+function computeMuscleDistribution(plans = []) {
+  const activePlan = plans.find((p) => p.isActive) || plans[0]
+  if (!activePlan) {
+    return [
+      { name: 'Грудные мышцы', workouts: 0, sets: 0, percent: 25 },
+      { name: 'Спина и широчайшие', workouts: 0, sets: 0, percent: 25 },
+      { name: 'Дельты и плечи', workouts: 0, sets: 0, percent: 25 },
+      { name: 'Руки и кор', workouts: 0, sets: 0, percent: 25 },
+    ]
+  }
+
+  const counts = {}
+  let totalSets = 0
+  for (const day of activePlan.days || []) {
+    const seenDayMuscles = new Set()
+    for (const ex of day.exercises || []) {
+      const mg = ex.muscleGroup || 'chest'
+      if (!counts[mg]) counts[mg] = { workouts: 0, sets: 0 }
+      if (!seenDayMuscles.has(mg)) {
+        counts[mg].workouts += 1
+        seenDayMuscles.add(mg)
+      }
+      const setsCount = (ex.sets || []).length
+      counts[mg].sets += setsCount
+      totalSets += setsCount
+    }
+  }
+
+  const entries = Object.entries(counts)
+  if (entries.length === 0 || totalSets === 0) {
+    return [
+      { name: 'Грудные мышцы', workouts: 0, sets: 0, percent: 25 },
+      { name: 'Спина и широчайшие', workouts: 0, sets: 0, percent: 25 },
+      { name: 'Дельты и плечи', workouts: 0, sets: 0, percent: 25 },
+      { name: 'Руки и кор', workouts: 0, sets: 0, percent: 25 },
+    ]
+  }
+
+  return entries
+    .map(([mg, val]) => ({
+      name: MUSCLE_LABELS[mg] || mg,
+      workouts: val.workouts,
+      sets: val.sets,
+      percent: Math.round((val.sets / totalSets) * 100),
+    }))
+    .sort((a, b) => b.sets - a.sets)
+}
+
+function hydrateProfile(baseProfile, measurements = [], records = [], activity = [], plans = [], goals = null) {
+  const latest = measurements[0] || {}
+  const activePlan = plans.find((p) => p.isActive) || plans[0]
+  const { matrix, dates } = buildActivityGrid(activity)
+
+  return {
+    ...baseProfile,
+    measurements: {
+      chest: latest.chest ?? 100,
+      biceps: latest.biceps ?? 35,
+      waist: latest.waist ?? 80,
+      hips: latest.hips ?? 95,
+      shoulders: latest.shoulders ?? 115,
+      neck: latest.neck ?? 38,
+      calves: latest.calves ?? 36,
+      lastUpdated: latest.measuredAt ? formatShortRuDate(latest.measuredAt) : 'Сегодня',
+    },
+    measurementHistory: measurements.map((m) => ({
+      id: m.id,
+      date: formatNumericRuDate(m.measuredAt),
+      weight: m.weight,
+      chest: m.chest ?? 0,
+      biceps: m.biceps ?? 0,
+      waist: m.waist ?? 0,
+    })),
+    personalRecords: records.map((r) => ({
+      id: r.id,
+      exercise: r.exercise,
+      category: r.category,
+      weight: r.weight,
+      reps: r.reps,
+      estimated1rm: r.estimated1rm,
+      date: formatShortRuDate(r.recordedAt),
+    })),
+    activityCalendar: matrix,
+    activityDates: dates,
+    muscleDistribution: computeMuscleDistribution(plans),
+    activePlanName: activePlan?.title || 'Мой тренировочный план',
+    activePlanDays: activePlan?.days?.length || 1,
+    nutritionTarget: goals || { calories: 2200, proteins: 140, fats: 50, carbs: 200 },
   }
 }
 
 export function AuthProvider({ children }) {
-  // Single user account in the app (null until registered or demo-signed-in)
-  const [account, setAccount] = useState(() => loadStoredAccount())
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    const stored = loadStoredAccount()
-    return Boolean(stored) && loadSessionFlag()
-  })
+  const [profile, setProfile] = useState(null)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [isLoading, setIsLoading] = useState(() => Boolean(getAuthToken()))
 
-  useEffect(() => {
-    try {
-      if (account) {
-        localStorage.setItem(STORAGE_ACCOUNT_KEY, JSON.stringify(account))
-      }
-    } catch (e) {
-      console.error('Failed to persist account:', e)
-    }
-  }, [account])
+  const loadFullProfile = useCallback(async (initialProfile = null) => {
+    const [base, measurements, records, activity, plans, goals] = await Promise.all([
+      initialProfile ? Promise.resolve(initialProfile) : profileApi.getProfile(),
+      profileApi.listMeasurements().catch(() => []),
+      profileApi.listRecords().catch(() => []),
+      profileApi.listActivity(28).catch(() => []),
+      workoutApi.listPlans().catch(() => []),
+      nutritionApi.getGoals().catch(() => null),
+    ])
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_SESSION_KEY, String(isAuthenticated))
-    } catch (e) {
-      console.error('Failed to persist session:', e)
-    }
-  }, [isAuthenticated])
-
-  const register = useCallback(({ name, username, email, password, avatarUrl, goal, height, currentWeight }) => {
-    const normalizedEmail = (email || '').trim().toLowerCase()
-    const cleanUsername = (username || '').trim()
-
-    if (!name?.trim()) {
-      return { ok: false, error: 'Введите имя и фамилию.' }
-    }
-    if (!normalizedEmail || !normalizedEmail.includes('@')) {
-      return { ok: false, error: 'Введите корректный email.' }
-    }
-    if (!password || password.length < 4) {
-      return { ok: false, error: 'Пароль должен содержать не менее 4 символов.' }
-    }
-
-    const profile = createInitialProfile({
-      name,
-      username: cleanUsername || normalizedEmail.split('@')[0],
-      email: normalizedEmail,
-      avatarUrl: avatarUrl || null,
-      goal,
-      height,
-      currentWeight,
-    })
-
-    const newAccount = {
-      email: normalizedEmail,
-      username: profile.username,
-      password,
-      profile,
-    }
-
-    setAccount(newAccount)
+    const hydrated = hydrateProfile(base, measurements, records, activity, plans, goals)
+    setProfile(hydrated)
     setIsAuthenticated(true)
-    return { ok: true }
+    return hydrated
   }, [])
 
-  const login = useCallback(
-    ({ identifier, password }) => {
-      const idTrimmed = (identifier || '').trim().toLowerCase()
-      if (!idTrimmed || !password) {
-        return { ok: false, error: 'Заполните email/никнейм и пароль.' }
+  useEffect(() => {
+    const token = getAuthToken()
+    if (!token) {
+      return
+    }
+
+    let cancelled = false
+    loadFullProfile()
+      .catch(() => {
+        if (!cancelled) {
+          setAuthToken('')
+          setProfile(null)
+          setIsAuthenticated(false)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [loadFullProfile])
+
+  const register = useCallback(
+    async ({ name, username, email, password, avatarUrl, goal, height, currentWeight }) => {
+      const normalizedEmail = (email || '').trim().toLowerCase()
+      const cleanUsername = (username || '').trim()
+
+      if (!name?.trim()) {
+        return { ok: false, error: 'Введите имя и фамилию.' }
+      }
+      if (!normalizedEmail || !normalizedEmail.includes('@')) {
+        return { ok: false, error: 'Введите корректный email.' }
+      }
+      if (!password || password.length < 4) {
+        return { ok: false, error: 'Пароль должен содержать не менее 4 символов.' }
       }
 
-      // Check existing single account
-      if (account) {
-        const matchesIdentifier =
-          account.email.toLowerCase() === idTrimmed ||
-          account.username.toLowerCase() === idTrimmed
-
-        if (matchesIdentifier && account.password === password) {
-          setIsAuthenticated(true)
-          return { ok: true }
-        }
-        return { ok: false, error: 'Неверный логин или пароль.' }
-      }
-
-      // Fallback demo credentials if no account was registered yet
-      if (
-        (idTrimmed === 'alex@wout.app' || idTrimmed === 'alex_wolf') &&
-        password === 'demo1234'
-      ) {
-        const demoAccount = {
-          email: DEFAULT_PROFILE_TEMPLATE.email,
-          username: DEFAULT_PROFILE_TEMPLATE.username,
-          password: 'demo1234',
-          profile: DEFAULT_PROFILE_TEMPLATE,
-        }
-        setAccount(demoAccount)
-        setIsAuthenticated(true)
+      try {
+        const res = await authApi.register({
+          name: name.trim(),
+          username: cleanUsername || normalizedEmail.split('@')[0],
+          email: normalizedEmail,
+          password,
+          avatarUrl: avatarUrl || null,
+          goal,
+          height: Number(height) || 178,
+          currentWeight: Number(currentWeight) || 75,
+        })
+        setAuthToken(res.token)
+        await loadFullProfile(res.profile)
         return { ok: true }
-      }
-
-      return {
-        ok: false,
-        error: 'Аккаунт ещё не создан. Зарегистрируйтесь или используйте демо-вход.',
+      } catch (err) {
+        return { ok: false, error: err.message || 'Ошибка регистрации.' }
       }
     },
-    [account]
+    [loadFullProfile]
   )
 
-  const loginAsDemo = useCallback(() => {
-    if (account) {
-      setIsAuthenticated(true)
+  const login = useCallback(
+    async ({ identifier, password }) => {
+      if (!identifier?.trim() || !password) {
+        return { ok: false, error: 'Заполните email/никнейм и пароль.' }
+      }
+      try {
+        const res = await authApi.login({ identifier: identifier.trim(), password })
+        setAuthToken(res.token)
+        await loadFullProfile(res.profile)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message || 'Неверный логин или пароль.' }
+      }
+    },
+    [loadFullProfile]
+  )
+
+  const loginAsDemo = useCallback(async () => {
+    try {
+      const res = await authApi.demoLogin()
+      setAuthToken(res.token)
+      await loadFullProfile(res.profile)
       return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err.message || 'Не удалось выполнить демо-вход.' }
     }
-    const demoAccount = {
-      email: DEFAULT_PROFILE_TEMPLATE.email,
-      username: DEFAULT_PROFILE_TEMPLATE.username,
-      password: 'demo1234',
-      profile: DEFAULT_PROFILE_TEMPLATE,
-    }
-    setAccount(demoAccount)
-    setIsAuthenticated(true)
-    return { ok: true }
-  }, [account])
+  }, [loadFullProfile])
 
   const logout = useCallback(() => {
+    setAuthToken('')
+    setProfile(null)
     setIsAuthenticated(false)
   }, [])
 
-  const updateProfile = useCallback((updater) => {
-    setAccount((prev) => {
-      if (!prev) return prev
-      const nextProfile =
-        typeof updater === 'function' ? updater(prev.profile) : { ...prev.profile, ...updater }
-      return {
-        ...prev,
-        username: nextProfile.username || prev.username,
-        email: nextProfile.email || prev.email,
-        profile: nextProfile,
-      }
-    })
-  }, [])
+  const updateProfile = useCallback(async (patchOrUpdater) => {
+    const patch =
+      typeof patchOrUpdater === 'function' ? patchOrUpdater(profile || {}) : patchOrUpdater
 
-  const resetAccount = useCallback(() => {
-    try {
-      localStorage.removeItem(STORAGE_ACCOUNT_KEY)
-      localStorage.removeItem(STORAGE_SESSION_KEY)
-    } catch (e) {
-      console.error('Failed to clear account:', e)
+    const payload = {
+      name: patch.name,
+      username: patch.username,
+      avatarUrl: patch.avatarUrl ?? undefined,
+      clearAvatar: patch.avatarUrl === null,
+      badge: patch.badge,
+      goal: patch.goal,
+      bio: patch.bio,
+      gender: patch.gender,
+      age: patch.age !== undefined ? Number(patch.age) : undefined,
+      height: patch.height !== undefined ? Number(patch.height) : undefined,
+      currentWeight: patch.currentWeight !== undefined ? Number(patch.currentWeight) : undefined,
+      startWeight: patch.startWeight !== undefined ? Number(patch.startWeight) : undefined,
+      targetWeight: patch.targetWeight !== undefined ? Number(patch.targetWeight) : undefined,
+      bodyFat: patch.bodyFat !== undefined ? Number(patch.bodyFat) : undefined,
     }
-    setAccount(null)
-    setIsAuthenticated(false)
+
+    const updated = await profileApi.updateProfile(payload)
+    setProfile((prev) => (prev ? { ...prev, ...updated } : updated))
+    return updated
+  }, [profile])
+
+  const addMeasurement = useCallback(async (measurementPayload) => {
+    const created = await profileApi.addMeasurement(measurementPayload)
+    await loadFullProfile()
+    return created
+  }, [loadFullProfile])
+
+  const addPersonalRecord = useCallback(async (recordPayload) => {
+    const created = await profileApi.addRecord(recordPayload)
+    await loadFullProfile()
+    return created
+  }, [loadFullProfile])
+
+  const deletePersonalRecord = useCallback(async (recordId) => {
+    await profileApi.deleteRecord(recordId)
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            personalRecords: (prev.personalRecords || []).filter((r) => r.id !== recordId),
+          }
+        : prev
+    )
   }, [])
+
+  const toggleActivityDate = useCallback(async (dateStr) => {
+    await profileApi.toggleActivity(dateStr)
+    await loadFullProfile()
+  }, [loadFullProfile])
+
+  const refreshProfile = useCallback(() => loadFullProfile(), [loadFullProfile])
 
   return (
     <AuthContext.Provider
       value={{
         isAuthenticated,
-        hasAccount: Boolean(account),
-        accountEmail: account?.email || null,
-        profile: account?.profile || null,
+        isLoading,
+        hasAccount: Boolean(profile),
+        accountEmail: profile?.email || null,
+        profile,
         register,
         login,
         loginAsDemo,
         logout,
         updateProfile,
-        resetAccount,
+        addMeasurement,
+        addPersonalRecord,
+        deletePersonalRecord,
+        toggleActivityDate,
+        refreshProfile,
       }}
     >
       {children}

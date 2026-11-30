@@ -46,10 +46,10 @@ function Auth({ initialMode = 'login' }) {
     setError('')
   }
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    const res = login({ identifier, password: loginPassword })
+    const res = await login({ identifier, password: loginPassword })
     if (!res.ok) {
       setError(res.error)
       return
@@ -57,7 +57,7 @@ function Auth({ initialMode = 'login' }) {
     navigate(redirectTo, { replace: true })
   }
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
@@ -66,7 +66,7 @@ function Auth({ initialMode = 'login' }) {
       return
     }
 
-    const res = register({
+    const res = await register({
       name: regName,
       username: regUsername,
       email: regEmail,
@@ -97,9 +97,13 @@ function Auth({ initialMode = 'login' }) {
     }
   }
 
-  const handleDemoLogin = () => {
+  const handleDemoLogin = async () => {
     setError('')
-    loginAsDemo()
+    const res = await loginAsDemo()
+    if (res && !res.ok) {
+      setError(res.error)
+      return
+    }
     navigate(redirectTo, { replace: true })
   }
 

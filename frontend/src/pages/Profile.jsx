@@ -16,7 +16,17 @@ const WEEKDAY_NAMES = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 export default function Profile() {
   const navigate = useNavigate()
-  const { isAuthenticated, profile: currentProfile, updateProfile, logout } = useAuth()
+  const {
+    isAuthenticated,
+    isLoading,
+    profile: currentProfile,
+    updateProfile,
+    addMeasurement,
+    addPersonalRecord,
+    deletePersonalRecord,
+    toggleActivityDate,
+    logout,
+  } = useAuth()
   const heroFileInputRef = useRef(null)
   const modalFileInputRef = useRef(null)
 
@@ -66,6 +76,16 @@ export default function Profile() {
     return Math.min(100, Math.round((progressDiff / totalDiff) * 100))
   }, [currentProfile])
 
+  if (isLoading) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.container}>
+          <p style={{ color: '#e5f0dc', padding: '40px 0' }}>Загрузка профиля...</p>
+        </div>
+      </div>
+    )
+  }
+
   if (!isAuthenticated || !currentProfile) {
     return <Navigate to="/auth" state={{ from: '/profile' }} replace />
   }
@@ -81,16 +101,20 @@ export default function Profile() {
     if (!file) return
     try {
       const dataUrl = await processAvatarFile(file)
-      updateProfile((prev) => ({ ...prev, avatarUrl: dataUrl }))
+      await updateProfile({ avatarUrl: dataUrl })
       showToast('Фото профиля обновлено!')
     } catch (err) {
       showToast(err.message || 'Не удалось загрузить фото')
     }
   }
 
-  const handleHeroAvatarReset = () => {
-    updateProfile((prev) => ({ ...prev, avatarUrl: null }))
-    showToast('Фото профиля сброшено')
+  const handleHeroAvatarReset = async () => {
+    try {
+      await updateProfile({ avatarUrl: null })
+      showToast('Фото профиля сброшено')
+    } catch (err) {
+      showToast(err.message || 'Не удалось сбросить фото')
+    }
   }
 
   const handleModalAvatarUpload = async (e) => {
@@ -125,20 +149,23 @@ export default function Profile() {
     setIsEditingProfile(true)
   }
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault()
-    updateProfile((prev) => ({
-      ...prev,
-      ...profileFormData,
-      age: Number(profileFormData.age) || prev.age,
-      height: Number(profileFormData.height) || prev.height,
-      currentWeight: Number(profileFormData.currentWeight) || prev.currentWeight,
-      startWeight: Number(profileFormData.startWeight) || prev.startWeight,
-      targetWeight: Number(profileFormData.targetWeight) || prev.targetWeight,
-      bodyFat: Number(profileFormData.bodyFat) || prev.bodyFat,
-    }))
-    setIsEditingProfile(false)
-    showToast('Профиль успешно обновлен!')
+    try {
+      await updateProfile({
+        ...profileFormData,
+        age: Number(profileFormData.age) || currentProfile.age,
+        height: Number(profileFormData.height) || currentProfile.height,
+        currentWeight: Number(profileFormData.currentWeight) || currentProfile.currentWeight,
+        startWeight: Number(profileFormData.startWeight) || currentProfile.startWeight,
+        targetWeight: Number(profileFormData.targetWeight) || currentProfile.targetWeight,
+        bodyFat: Number(profileFormData.bodyFat) || currentProfile.bodyFat,
+      })
+      setIsEditingProfile(false)
+      showToast('Профиль успешно обновлен!')
+    } catch (err) {
+      showToast(err.message || 'Не удалось обновить профиль')
+    }
   }
 
   // ── Handlers: Measurements ───────────────────────────────────
@@ -156,42 +183,25 @@ export default function Profile() {
     setIsAddingMeasurement(true)
   }
 
-  const handleSaveMeasurements = (e) => {
+  const handleSaveMeasurements = async (e) => {
     e.preventDefault()
-    const nowStr = new Date().toLocaleDateString('ru-RU', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    })
-
     const newWeight = Number(measureFormData.weight) || currentProfile.currentWeight
-    const newMeasurements = {
-      chest: Number(measureFormData.chest) || currentProfile.measurements.chest,
-      biceps: Number(measureFormData.biceps) || currentProfile.measurements.biceps,
-      waist: Number(measureFormData.waist) || currentProfile.measurements.waist,
-      hips: Number(measureFormData.hips) || currentProfile.measurements.hips,
-      shoulders: Number(measureFormData.shoulders) || currentProfile.measurements.shoulders,
-      neck: Number(measureFormData.neck) || currentProfile.measurements.neck,
-      calves: Number(measureFormData.calves) || currentProfile.measurements.calves,
-      lastUpdated: nowStr,
+    try {
+      await addMeasurement({
+        weight: newWeight,
+        chest: Number(measureFormData.chest) || currentProfile.measurements.chest,
+        biceps: Number(measureFormData.biceps) || currentProfile.measurements.biceps,
+        waist: Number(measureFormData.waist) || currentProfile.measurements.waist,
+        hips: Number(measureFormData.hips) || currentProfile.measurements.hips,
+        shoulders: Number(measureFormData.shoulders) || currentProfile.measurements.shoulders,
+        neck: Number(measureFormData.neck) || currentProfile.measurements.neck,
+        calves: Number(measureFormData.calves) || currentProfile.measurements.calves,
+      })
+      setIsAddingMeasurement(false)
+      showToast('Замеры успешно зафиксированы!')
+    } catch (err) {
+      showToast(err.message || 'Не удалось сохранить замеры')
     }
-
-    const newHistoryEntry = {
-      date: new Date().toLocaleDateString('ru-RU'),
-      weight: newWeight,
-      chest: newMeasurements.chest,
-      biceps: newMeasurements.biceps,
-      waist: newMeasurements.waist,
-    }
-
-    updateProfile((prev) => ({
-      ...prev,
-      currentWeight: newWeight,
-      measurements: newMeasurements,
-      measurementHistory: [newHistoryEntry, ...(prev.measurementHistory || [])],
-    }))
-    setIsAddingMeasurement(false)
-    showToast('Замеры успешно зафиксированы!')
   }
 
   // ── Handlers: Personal Records ───────────────────────────────
@@ -205,57 +215,40 @@ export default function Profile() {
     setIsAddingRecord(true)
   }
 
-  const handleSaveRecord = (e) => {
+  const handleSaveRecord = async (e) => {
     e.preventDefault()
-    const nowStr = new Date().toLocaleDateString('ru-RU', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    })
-
-    const newRecord = {
-      id: `pr_${Date.now()}`,
-      exercise: recordFormData.exercise,
-      weight: Number(recordFormData.weight) || 50,
-      reps: Number(recordFormData.reps) || 1,
-      date: nowStr,
-      category: recordFormData.category || 'Общее',
+    try {
+      await addPersonalRecord({
+        exercise: recordFormData.exercise,
+        weight: Number(recordFormData.weight) || 50,
+        reps: Number(recordFormData.reps) || 1,
+        category: recordFormData.category || 'Общее',
+      })
+      setIsAddingRecord(false)
+      showToast('Силовой рекорд добавлен!')
+    } catch (err) {
+      showToast(err.message || 'Не удалось добавить рекорд')
     }
-
-    updateProfile((prev) => ({
-      ...prev,
-      personalRecords: [newRecord, ...(prev.personalRecords || [])],
-    }))
-    setIsAddingRecord(false)
-    showToast('Силовой рекорд добавлен!')
   }
 
-  const handleDeleteRecord = (recordId) => {
-    updateProfile((prev) => ({
-      ...prev,
-      personalRecords: (prev.personalRecords || []).filter((r) => r.id !== recordId),
-    }))
-    showToast('Рекорд удален')
+  const handleDeleteRecord = async (recordId) => {
+    try {
+      await deletePersonalRecord(recordId)
+      showToast('Рекорд удален')
+    } catch (err) {
+      showToast(err.message || 'Не удалось удалить рекорд')
+    }
   }
 
   // ── Toggle Activity Day in Heatmap ───────────────────────────
-  const toggleActivityCell = (weekIdx, dayIdx) => {
-    updateProfile((prev) => {
-      const cal = [...(prev.activityCalendar || [[0, 0, 0, 0, 0, 0, 0]])]
-      const row = [...(cal[weekIdx] || [0, 0, 0, 0, 0, 0, 0])]
-      row[dayIdx] = row[dayIdx] === 1 ? 0 : 1
-      cal[weekIdx] = row
-
-      const workoutsCount = cal.flat().filter((v) => v === 1).length
-      return {
-        ...prev,
-        activityCalendar: cal,
-        stats: {
-          ...prev.stats,
-          totalWorkouts: Math.max(workoutsCount, prev.stats?.totalWorkouts || 0),
-        },
-      }
-    })
+  const toggleActivityCell = async (weekIdx, dayIdx) => {
+    const dateStr = currentProfile.activityDates?.[weekIdx]?.[dayIdx]
+    if (!dateStr) return
+    try {
+      await toggleActivityDate(dateStr)
+    } catch (err) {
+      showToast(err.message || 'Не удалось обновить активность')
+    }
   }
 
   const bmiData = calculateBMI(currentProfile.currentWeight, currentProfile.height)

@@ -1,4 +1,6 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { nutritionApi } from '../api/woutApi'
 import styles from './Calories.module.css'
 
 const MONTH_NAMES = [
@@ -25,18 +27,20 @@ const PRESET_FOODS = [
   { name: 'Банан', proteins: 1.5, fats: 0.2, carbs: 21.8, calories: 96 },
 ]
 
-// Day 22 matches the exact mockup numbers:
-// Всего: Белки 71.1 / 140g, Жиры 27.3 / 50g, Углеводы 82.5 / 200g, Калории 865 / 2200
 const INITIAL_DAYS_STORE = {
-  // Workout days start marked (RED), with 0 food items:
-  '2026-9-20': {
+  // Workout days start marked (RED), with 0 food items (fallback when signed out):
+  '2026-10-20': {
     isWorkout: true,
     meals: { breakfast: [], lunch: [], dinner: [], other: [] },
   },
-  '2026-9-22': {
+  '2026-10-22': {
     isWorkout: true,
     meals: { breakfast: [], lunch: [], dinner: [], other: [] },
   },
+}
+
+function toISODate(year, monthIdx, day) {
+  return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 // 4 standard Monday-to-Sunday weeks for October 2026
@@ -71,19 +75,80 @@ function getWeeksForMonth(year, monthIdx) {
 }
 
 function Calories() {
+  const { isAuthenticated } = useAuth()
   const [currentYear, setCurrentYear] = useState(2026)
   const [currentMonthIdx, setCurrentMonthIdx] = useState(9) // 9 = October
   const [currentWeekIdx, setCurrentWeekIdx] = useState(2) // Index 2 = Week 3 ("3\4")
   const [selectedDay, setSelectedDay] = useState(22)
   const [calendarView, setCalendarView] = useState('week') // 'week' | 'month'
 
-  // Per-day data storage: { [dateKey]: { isWorkout, meals: { breakfast: [], lunch: [], dinner: [], other: [] } } }
+  // Per-day data storage: { [YYYY-MM-DD]: { isWorkout, meals: { breakfast: [], lunch: [], dinner: [], other: [] } } }
   const [daysData, setDaysData] = useState(INITIAL_DAYS_STORE)
+  const [presets, setPresets] = useState(PRESET_FOODS)
 
   // Daily goals / limits (user editable)
   const [goals, setGoals] = useState(DEFAULT_GOALS)
   const [isEditingGoals, setIsEditingGoals] = useState(false)
   const [tempGoals, setTempGoals] = useState(DEFAULT_GOALS)
+  const [prevAuth, setPrevAuth] = useState(isAuthenticated)
+
+  if (prevAuth !== isAuthenticated) {
+    setPrevAuth(isAuthenticated)
+    if (!isAuthenticated) {
+      setDaysData(INITIAL_DAYS_STORE)
+      setGoals(DEFAULT_GOALS)
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    nutritionApi
+      .listPresets()
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setPresets(list)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return
+    }
+
+    let cancelled = false
+    const lastDayNum = new Date(currentYear, currentMonthIdx + 1, 0).getDate()
+    const fromISO = toISODate(currentYear, currentMonthIdx, 1)
+    const toISO = toISODate(currentYear, currentMonthIdx, lastDayNum)
+
+    Promise.all([
+      nutritionApi.getGoals().catch(() => null),
+      nutritionApi.listDays(fromISO, toISO).catch(() => []),
+    ]).then(([serverGoals, serverDays]) => {
+      if (cancelled) return
+      if (serverGoals) setGoals(serverGoals)
+      if (Array.isArray(serverDays)) {
+        setDaysData((prev) => {
+          const next = { ...prev }
+          for (const d of serverDays) {
+            next[d.date] = {
+              isWorkout: Boolean(d.isWorkout),
+              meals: d.meals || { breakfast: [], lunch: [], dinner: [], other: [] },
+            }
+          }
+          return next
+        })
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, currentYear, currentMonthIdx])
 
   // Meal accordion open state
   const [expandedMeals, setExpandedMeals] = useState({
@@ -109,7 +174,7 @@ function Calories() {
   const currentWeek = monthWeeks[currentWeekIdx] || monthWeeks[0]
 
   // Date key for current selection
-  const selectedDayKey = `${currentYear}-${currentMonthIdx}-${selectedDay}`
+  const selectedDayKey = toISODate(currentYear, currentMonthIdx, selectedDay)
 
   // Retrieve current day data (strictly 0 if empty!)
   const currentDayData = useMemo(() => {
@@ -209,8 +274,24 @@ function Calories() {
   }
 
   // Toggle workout status for the selected day
-  const toggleWorkoutDay = (dayNum) => {
-    const key = `${currentYear}-${currentMonthIdx}-${dayNum}`
+  const toggleWorkoutDay = async (dayNum) => {
+    const key = toISODate(currentYear, currentMonthIdx, dayNum)
+    if (isAuthenticated) {
+      try {
+        const updated = await nutritionApi.toggleWorkoutDay(key)
+        setDaysData((prev) => ({
+          ...prev,
+          [key]: {
+            isWorkout: Boolean(updated.isWorkout),
+            meals: updated.meals || { breakfast: [], lunch: [], dinner: [], other: [] },
+          },
+        }))
+        return
+      } catch (err) {
+        console.error('Failed to toggle workout day:', err)
+      }
+    }
+
     setDaysData((prev) => {
       const existing = prev[key] || {
         isWorkout: false,
@@ -227,7 +308,16 @@ function Calories() {
   }
 
   // Delete a food item from a meal of the selected day
-  const handleDeleteItem = (mealKey, itemId) => {
+  const handleDeleteItem = async (mealKey, itemId) => {
+    if (isAuthenticated) {
+      try {
+        await nutritionApi.deleteMealEntry(itemId)
+      } catch (err) {
+        console.error('Failed to delete meal entry:', err)
+        return
+      }
+    }
+
     setDaysData((prev) => {
       const day = prev[selectedDayKey] || {
         isWorkout: false,
@@ -248,7 +338,7 @@ function Calories() {
   }
 
   // Add a new food item to a meal of the selected day
-  const handleAddFoodSubmit = (e) => {
+  const handleAddFoodSubmit = async (e) => {
     e.preventDefault()
     if (!addingToMeal || !foodName.trim()) return
 
@@ -257,13 +347,30 @@ function Calories() {
     const cNum = Number(foodCarbs) || 0
     const calNum = Number(foodCalories) || Math.round(pNum * 4 + fNum * 9 + cNum * 4)
 
-    const newItem = {
+    let newItem = {
       id: Date.now(),
+      mealType: addingToMeal,
       name: foodName.trim(),
       proteins: pNum,
       fats: fNum,
       carbs: cNum,
       calories: calNum,
+    }
+
+    if (isAuthenticated) {
+      try {
+        newItem = await nutritionApi.addMealEntry(selectedDayKey, {
+          mealType: addingToMeal,
+          name: foodName.trim(),
+          proteins: pNum,
+          fats: fNum,
+          carbs: cNum,
+          calories: calNum,
+        })
+      } catch (err) {
+        console.error('Failed to add meal entry:', err)
+        return
+      }
     }
 
     setDaysData((prev) => {
@@ -302,14 +409,25 @@ function Calories() {
   }
 
   // Save new daily goals / limits
-  const handleSaveGoals = (e) => {
+  const handleSaveGoals = async (e) => {
     e.preventDefault()
-    setGoals({
+    const nextGoals = {
       proteins: Number(tempGoals.proteins) || 140,
       fats: Number(tempGoals.fats) || 50,
       carbs: Number(tempGoals.carbs) || 200,
       calories: Number(tempGoals.calories) || 2200,
-    })
+    }
+    if (isAuthenticated) {
+      try {
+        const saved = await nutritionApi.updateGoals(nextGoals)
+        setGoals(saved)
+        setIsEditingGoals(false)
+        return
+      } catch (err) {
+        console.error('Failed to update nutrition goals:', err)
+      }
+    }
+    setGoals(nextGoals)
     setIsEditingGoals(false)
   }
 
@@ -386,7 +504,7 @@ function Calories() {
   // 2. Past day (уже прошедший день: date < today) -> GREEN ('success')
   // 3. Future day (date >= today) -> NEUTRAL ('neutral')
   const getDayStatus = (dayNum) => {
-    const key = `${currentYear}-${currentMonthIdx}-${dayNum}`
+    const key = toISODate(currentYear, currentMonthIdx, dayNum)
     const d = daysData[key]
     if (d?.isWorkout) return 'workout' // RED
 
@@ -755,9 +873,9 @@ function Calories() {
             <div className={styles.presetSection}>
               <span className={styles.presetHeading}>Быстрый выбор:</span>
               <div className={styles.presetsList}>
-                {PRESET_FOODS.map((p, idx) => (
+                {presets.map((p, idx) => (
                   <button
-                    key={idx}
+                    key={p.id || idx}
                     type="button"
                     className={styles.presetPill}
                     onClick={() => handleSelectPreset(p)}

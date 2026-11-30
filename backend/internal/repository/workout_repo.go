@@ -245,14 +245,14 @@ func (r *WorkoutRepository) loadPlanDays(ctx context.Context, planID string) ([]
 }
 
 type SavePlanInput struct {
-	Title    string               `json:"title"`
-	IsActive bool                 `json:"isActive"`
-	Days     []SavePlanDayInput   `json:"days"`
+	Title    string             `json:"title"`
+	IsActive bool               `json:"isActive"`
+	Days     []SavePlanDayInput `json:"days"`
 }
 
 type SavePlanDayInput struct {
-	Name      string                    `json:"name"`
-	Exercises []SavePlanExerciseInput   `json:"exercises"`
+	Name      string                  `json:"name"`
+	Exercises []SavePlanExerciseInput `json:"exercises"`
 }
 
 type SavePlanExerciseInput struct {

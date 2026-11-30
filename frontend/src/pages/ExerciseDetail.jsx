@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlan } from '../context/PlanContext'
 import AnatomyPanel from '../components/ui/AnatomyPanel'
 import ExerciseIcon from '../components/ui/ExerciseIcon'
 import { getExercise } from '../data/exercises'
+import { workoutApi } from '../api/woutApi'
 import styles from './ExerciseDetail.module.css'
 
 function ExerciseDetail() {
@@ -11,7 +12,7 @@ function ExerciseDetail() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { addExerciseToPlan } = usePlan()
-  const exercise = getExercise(muscleGroup, exerciseId)
+  const [exercise, setExercise] = useState(() => getExercise(muscleGroup, exerciseId))
 
   const initialView = searchParams.get('view') === 'technique' ? 'technique' : searchParams.get('view') === 'video' ? 'video' : 'sets'
   const isFromPlan = searchParams.get('from') === 'plan' || Boolean(searchParams.get('view'))
@@ -25,6 +26,26 @@ function ExerciseDetail() {
     ]
   )
   const [isPlaying, setIsPlaying] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    workoutApi
+      .getExercise(exerciseId)
+      .then((data) => {
+        if (!cancelled && data) {
+          setExercise(data)
+          if (Array.isArray(data.defaultSets) && data.defaultSets.length > 0) {
+            setSets(data.defaultSets.map((s) => ({ ...s })))
+          }
+        }
+      })
+      .catch(() => {
+        // Keep local fallback if API unavailable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [exerciseId])
 
   if (!exercise) {
     return (

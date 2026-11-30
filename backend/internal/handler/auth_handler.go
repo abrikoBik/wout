@@ -148,3 +148,28 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		"profile": profile,
 	})
 }
+
+func (h *AuthHandler) DemoLogin(w http.ResponseWriter, r *http.Request) {
+	hash, err := auth.HashPassword("demo1234")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to prepare demo account")
+		return
+	}
+
+	user, profile, err := h.users.EnsureDemoUser(r.Context(), hash)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+
+	token, err := auth.SignToken(h.jwtSecret, user.ID, user.Username, user.Email, h.tokenTTL)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to sign token")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token":   token,
+		"profile": profile,
+	})
+}

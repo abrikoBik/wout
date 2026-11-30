@@ -1,22 +1,24 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { recipeApi } from '../api/woutApi'
 import {
   INITIAL_RECIPES,
   RECIPE_CATEGORIES,
   DIFFICULTY_LEVELS,
-  STORAGE_CUSTOM_RECIPES_KEY,
-  loadCustomRecipes,
 } from '../data/recipes'
 import styles from './Recipes.module.css'
 
 function Recipes() {
   const navigate = useNavigate()
-  const [customRecipes, setCustomRecipes] = useState(() => loadCustomRecipes())
+  const { isAuthenticated } = useAuth()
+  const [allRecipes, setAllRecipes] = useState(INITIAL_RECIPES)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('Все')
   const [selectedDifficulty, setSelectedDifficulty] = useState(0) // 0 = all
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [createError, setCreateError] = useState('')
 
   // Form state for adding a custom recipe
   const [formTitle, setFormTitle] = useState('')
@@ -32,17 +34,21 @@ function Recipes() {
   const [formSteps, setFormSteps] = useState('')
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_CUSTOM_RECIPES_KEY, JSON.stringify(customRecipes))
-    } catch (e) {
-      console.error('Failed to save custom recipes:', e)
+    let cancelled = false
+    recipeApi
+      .list()
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setAllRecipes(list)
+        }
+      })
+      .catch(() => {
+        // Keep static fallback if backend is unavailable
+      })
+    return () => {
+      cancelled = true
     }
-  }, [customRecipes])
-
-  const allRecipes = useMemo(
-    () => [...INITIAL_RECIPES, ...customRecipes],
-    [customRecipes]
-  )
+  }, [])
 
   const filteredRecipes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -55,17 +61,23 @@ function Recipes() {
       }
       if (q) {
         const inTitle = recipe.title.toLowerCase().includes(q)
-        const inDesc = recipe.description.toLowerCase().includes(q)
-        const inIngr = recipe.ingredients.some((i) => i.toLowerCase().includes(q))
+        const inDesc = (recipe.description || '').toLowerCase().includes(q)
+        const inIngr = (recipe.ingredients || []).some((i) => i.toLowerCase().includes(q))
         return inTitle || inDesc || inIngr
       }
       return true
     })
   }, [allRecipes, searchQuery, selectedCategory, selectedDifficulty])
 
-  const handleCreateRecipe = (e) => {
+  const handleCreateRecipe = async (e) => {
     e.preventDefault()
     if (!formTitle.trim()) return
+    setCreateError('')
+
+    if (!isAuthenticated) {
+      navigate('/auth', { state: { from: '/recipes' } })
+      return
+    }
 
     const p = Number(formProteins) || 0
     const f = Number(formFats) || 0
@@ -82,46 +94,47 @@ function Recipes() {
       .map((s) => s.trim())
       .filter(Boolean)
 
-    const newRecipe = {
-      id: `custom-${Date.now()}`,
-      title: formTitle.trim(),
-      rating: 5.0,
-      author: 'YOU',
-      difficulty: Number(formDifficulty) || 1,
-      category: formCategory,
-      prepTime: formPrepTime.trim() || '20 мин',
-      servings: 2,
-      image: '/recipes/chicken-quinoa.jpg',
-      kbzhu: {
-        calories: cal,
-        proteins: Number(p.toFixed(1)),
-        fats: Number(f.toFixed(1)),
-        carbs: Number(c.toFixed(1)),
-      },
-      description:
-        formDescription.trim() ||
-        'Авторский фитнес-рецепт, добавленный в вашу личную книгу WOUT.',
-      ingredients:
-        ingredientsList.length > 0
-          ? ingredientsList
-          : ['Основные ингредиенты по вкусу'],
-      steps:
-        stepsList.length > 0
-          ? stepsList
-          : ['Подготовьте продукты и приготовьте блюдо по своему вкусу.'],
-    }
+    try {
+      const created = await recipeApi.create({
+        title: formTitle.trim(),
+        category: formCategory,
+        difficulty: Number(formDifficulty) || 1,
+        prepTime: formPrepTime.trim() || '20 мин',
+        servings: 2,
+        image: '/recipes/chicken-quinoa.jpg',
+        kbzhu: {
+          calories: cal,
+          proteins: Number(p.toFixed(1)),
+          fats: Number(f.toFixed(1)),
+          carbs: Number(c.toFixed(1)),
+        },
+        description:
+          formDescription.trim() ||
+          'Авторский фитнес-рецепт, добавленный в вашу личную книгу WOUT.',
+        ingredients:
+          ingredientsList.length > 0
+            ? ingredientsList
+            : ['Основные ингредиенты по вкусу'],
+        steps:
+          stepsList.length > 0
+            ? stepsList
+            : ['Подготовьте продукты и приготовьте блюдо по своему вкусу.'],
+      })
 
-    setCustomRecipes((prev) => [...prev, newRecipe])
-    setIsAddModalOpen(false)
-    setFormTitle('')
-    setFormCalories('')
-    setFormProteins('')
-    setFormFats('')
-    setFormCarbs('')
-    setFormDescription('')
-    setFormIngredients('')
-    setFormSteps('')
-    navigate(`/recipes/${newRecipe.id}`)
+      setAllRecipes((prev) => [created, ...prev])
+      setIsAddModalOpen(false)
+      setFormTitle('')
+      setFormCalories('')
+      setFormProteins('')
+      setFormFats('')
+      setFormCarbs('')
+      setFormDescription('')
+      setFormIngredients('')
+      setFormSteps('')
+      navigate(`/recipes/${created.id}`)
+    } catch (err) {
+      setCreateError(err.message || 'Не удалось сохранить рецепт')
+    }
   }
 
   return (
@@ -176,7 +189,14 @@ function Recipes() {
             <button
               type="button"
               className={styles.addRecipeBtn}
-              onClick={() => setIsAddModalOpen(true)}
+              onClick={() => {
+                if (!isAuthenticated) {
+                  navigate('/auth', { state: { from: '/recipes' } })
+                  return
+                }
+                setCreateError('')
+                setIsAddModalOpen(true)
+              }}
             >
               + Рецепт
             </button>
@@ -275,6 +295,9 @@ function Recipes() {
             </div>
 
             <form onSubmit={handleCreateRecipe} className={styles.recipeForm}>
+              {createError && (
+                <p style={{ color: '#ff6b6b', margin: '0 0 8px' }}>! {createError}</p>
+              )}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>Название блюда *</label>
                 <input

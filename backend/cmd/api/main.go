@@ -70,6 +70,7 @@ func main() {
 	// Auth
 	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
+	mux.HandleFunc("POST /api/v1/auth/demo", authHandler.DemoLogin)
 
 	// Profile, Measurements, Personal Records & Activity
 	mux.HandleFunc("GET /api/v1/profile", requireAuth(profileHandler.GetProfile))
@@ -94,10 +95,11 @@ func main() {
 	mux.HandleFunc("PUT /api/v1/plans/{id}", requireAuth(workoutHandler.UpdatePlan))
 	mux.HandleFunc("DELETE /api/v1/plans/{id}", requireAuth(workoutHandler.DeletePlan))
 
-	// Nutrition / KBZHU (authenticated)
+	// Nutrition / KBZHU
 	mux.HandleFunc("GET /api/v1/nutrition/goals", requireAuth(nutritionHandler.GetGoals))
 	mux.HandleFunc("PUT /api/v1/nutrition/goals", requireAuth(nutritionHandler.UpdateGoals))
-	mux.HandleFunc("GET /api/v1/nutrition/presets", requireAuth(nutritionHandler.ListPresets))
+	mux.HandleFunc("GET /api/v1/nutrition/presets", nutritionHandler.ListPresets)
+	mux.HandleFunc("GET /api/v1/nutrition/days", requireAuth(nutritionHandler.ListDays))
 	mux.HandleFunc("GET /api/v1/nutrition/days/{date}", requireAuth(nutritionHandler.GetDay))
 	mux.HandleFunc("POST /api/v1/nutrition/days/{date}/toggle-workout", requireAuth(nutritionHandler.ToggleWorkoutDay))
 	mux.HandleFunc("POST /api/v1/nutrition/days/{date}/meals", requireAuth(nutritionHandler.AddMealEntry))

@@ -52,12 +52,23 @@ func (r *NutritionRepository) UpsertGoals(ctx context.Context, userID string, g 
 }
 
 func (r *NutritionRepository) ListPresets(ctx context.Context, userID string) ([]models.FoodPreset, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, name, proteins_g, fats_g, carbs_g, calories, is_system
-		FROM food_presets
-		WHERE is_system = TRUE OR user_id = $1
-		ORDER BY is_system DESC, name ASC
-	`, userID)
+	var rows *sql.Rows
+	var err error
+	if userID == "" {
+		rows, err = r.db.QueryContext(ctx, `
+			SELECT id, name, proteins_g, fats_g, carbs_g, calories, is_system
+			FROM food_presets
+			WHERE is_system = TRUE
+			ORDER BY name ASC
+		`)
+	} else {
+		rows, err = r.db.QueryContext(ctx, `
+			SELECT id, name, proteins_g, fats_g, carbs_g, calories, is_system
+			FROM food_presets
+			WHERE is_system = TRUE OR user_id = $1
+			ORDER BY is_system DESC, name ASC
+		`, userID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +83,67 @@ func (r *NutritionRepository) ListPresets(ctx context.Context, userID string) ([
 		presets = append(presets, fp)
 	}
 	return presets, rows.Err()
+}
+
+func (r *NutritionRepository) ListDays(ctx context.Context, userID, fromDate, toDate string) ([]models.NutritionDay, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT nd.id, TO_CHAR(nd.log_date, 'YYYY-MM-DD'), nd.is_workout
+		FROM nutrition_days nd
+		WHERE nd.user_id = $1
+		  AND nd.log_date >= $2::date
+		  AND nd.log_date <= $3::date
+		ORDER BY nd.log_date ASC
+	`, userID, fromDate, toDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	type dayRow struct {
+		id  string
+		day models.NutritionDay
+	}
+	var dayRows []dayRow
+	for rows.Next() {
+		var dr dayRow
+		dr.day.Meals = map[string][]models.MealEntry{
+			"breakfast": {},
+			"lunch":     {},
+			"dinner":    {},
+			"other":     {},
+		}
+		if err := rows.Scan(&dr.id, &dr.day.Date, &dr.day.IsWorkout); err != nil {
+			return nil, err
+		}
+		dayRows = append(dayRows, dr)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	result := make([]models.NutritionDay, 0, len(dayRows))
+	for i := range dayRows {
+		mRows, err := r.db.QueryContext(ctx, `
+			SELECT id, meal_type, food_name, proteins_g, fats_g, carbs_g, calories, created_at
+			FROM meal_entries
+			WHERE nutrition_day_id = $1
+			ORDER BY created_at ASC
+		`, dayRows[i].id)
+		if err != nil {
+			return nil, err
+		}
+		for mRows.Next() {
+			var e models.MealEntry
+			if err := mRows.Scan(&e.ID, &e.MealType, &e.Name, &e.ProteinsG, &e.FatsG, &e.CarbsG, &e.Calories, &e.CreatedAt); err != nil {
+				_ = mRows.Close()
+				return nil, err
+			}
+			dayRows[i].day.Meals[e.MealType] = append(dayRows[i].day.Meals[e.MealType], e)
+		}
+		_ = mRows.Close()
+		result = append(result, dayRows[i].day)
+	}
+	return result, nil
 }
 
 func (r *NutritionRepository) GetDay(ctx context.Context, userID, dateStr string) (*models.NutritionDay, error) {

@@ -48,8 +48,11 @@ func (h *NutritionHandler) UpdateGoals(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *NutritionHandler) ListPresets(w http.ResponseWriter, r *http.Request) {
-	claims, _ := middleware.ClaimsFromContext(r.Context())
-	presets, err := h.nutrition.ListPresets(r.Context(), claims.UserID)
+	userID := ""
+	if claims, ok := middleware.ClaimsFromContext(r.Context()); ok {
+		userID = claims.UserID
+	}
+	presets, err := h.nutrition.ListPresets(r.Context(), userID)
 	if err != nil {
 		handleRepoError(w, err)
 		return
@@ -58,6 +61,25 @@ func (h *NutritionHandler) ListPresets(w http.ResponseWriter, r *http.Request) {
 		presets = []models.FoodPreset{}
 	}
 	writeJSON(w, http.StatusOK, presets)
+}
+
+func (h *NutritionHandler) ListDays(w http.ResponseWriter, r *http.Request) {
+	claims, _ := middleware.ClaimsFromContext(r.Context())
+	from := strings.TrimSpace(r.URL.Query().Get("from"))
+	to := strings.TrimSpace(r.URL.Query().Get("to"))
+	if from == "" || to == "" {
+		writeError(w, http.StatusBadRequest, "from and to query params are required (YYYY-MM-DD)")
+		return
+	}
+	days, err := h.nutrition.ListDays(r.Context(), claims.UserID, from, to)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	if days == nil {
+		days = []models.NutritionDay{}
+	}
+	writeJSON(w, http.StatusOK, days)
 }
 
 func (h *NutritionHandler) GetDay(w http.ResponseWriter, r *http.Request) {

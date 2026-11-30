@@ -125,6 +125,65 @@ func (r *UserRepository) CreateUserWithDefaults(ctx context.Context, p CreateUse
 	return &user, &profile, nil
 }
 
+// EnsureDemoUser returns the demo athlete account (creating it with rich seed data on first call).
+func (r *UserRepository) EnsureDemoUser(ctx context.Context, passwordHash string) (*models.User, *models.UserProfile, error) {
+	if existing, err := r.FindByIdentifier(ctx, "alex@wout.app"); err == nil {
+		profile, err := r.GetProfile(ctx, existing.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return existing, profile, nil
+	}
+
+	user, _, err := r.CreateUserWithDefaults(ctx, CreateUserParams{
+		Email:           "alex@wout.app",
+		Username:        "alex_wolf",
+		PasswordHash:    passwordHash,
+		Name:            "Александр Волков",
+		Goal:            "Набор сухой массы",
+		HeightCm:        182,
+		CurrentWeightKg: 78.5,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	_, _ = r.db.ExecContext(ctx, `
+		UPDATE user_profiles
+		SET badge = 'PRO Атлет',
+		    bio = 'Силовые тренировки 4 раза в неделю. Базовый тренинг, строгий контроль КБЖУ и дисциплина.',
+		    age = 26,
+		    start_weight_kg = 73.0,
+		    target_weight_kg = 83.0,
+		    body_fat_pct = 13.8,
+		    total_workouts = 148,
+		    total_tonnage_kg = 52400,
+		    total_sets = 1820,
+		    training_hours = 96,
+		    current_streak = 18
+		WHERE user_id = $1
+	`, user.ID)
+
+	_, _ = r.db.ExecContext(ctx, `
+		UPDATE body_measurements
+		SET chest_cm = 108, biceps_cm = 39.5, waist_cm = 79, hips_cm = 59, shoulders_cm = 124, neck_cm = 40.5, calves_cm = 38.5
+		WHERE user_id = $1
+	`, user.ID)
+
+	_, _ = r.db.ExecContext(ctx, `
+		INSERT INTO personal_records (user_id, exercise_id, exercise_name, category, weight_kg, reps, estimated_1rm) VALUES
+		($1, 'bench-press', 'Жим штанги лёжа', 'Грудь', 115, 4, 130),
+		($1, 'overhead-press', 'Армейский жим стоя', 'Плечи', 75, 5, 88),
+		($1, 'pull-ups', 'Подтягивания с весом', 'Спина', 27.5, 6, 33)
+	`, user.ID)
+
+	profile, err := r.GetProfile(ctx, user.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return user, profile, nil
+}
+
 // FindByIdentifier looks up a user by email or username (case-insensitive).
 func (r *UserRepository) FindByIdentifier(ctx context.Context, identifier string) (*models.User, error) {
 	var user models.User

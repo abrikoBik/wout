@@ -29,6 +29,7 @@ function PlanCreator() {
     addDay,
     removeDay,
     resetPlan,
+    savePlan,
   } = usePlan()
 
   const [newReps, setNewReps] = useState('')
@@ -59,9 +60,12 @@ function PlanCreator() {
     setNewWeight('')
   }
 
-  const handleSave = () => {
-    setSaveSuccess(true)
-    setTimeout(() => setSaveSuccess(false), 2500)
+  const handleSave = async () => {
+    const res = await savePlan()
+    if (res?.ok) {
+      setSaveSuccess(true)
+      setTimeout(() => setSaveSuccess(false), 2500)
+    }
   }
 
   const getDaysWord = (n) => {

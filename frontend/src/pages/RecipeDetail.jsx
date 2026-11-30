@@ -1,15 +1,21 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import UserAvatar from '../components/ui/UserAvatar'
+import { recipeApi } from '../api/woutApi'
 import {
   DIFFICULTY_LEVELS,
   getRecipeById,
   loadCommentsForRecipe,
-  saveUserCommentForRecipe,
-  deleteUserCommentForRecipe,
 } from '../data/recipes'
 import styles from './RecipeDetail.module.css'
+
+function formatCommentDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return String(iso)
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
 function RecipeDetail() {
   const { recipeId } = useParams()
@@ -21,15 +27,37 @@ function RecipeDetailContent({ recipeId }) {
   const location = useLocation()
   const { isAuthenticated, profile } = useAuth()
 
-  const recipe = useMemo(() => getRecipeById(recipeId), [recipeId])
+  const [recipe, setRecipe] = useState(() => getRecipeById(recipeId))
 
   const [checkedIngredients, setCheckedIngredients] = useState({})
   const [completedSteps, setCompletedSteps] = useState({})
 
-  // Comments state (persisted per recipeId in localStorage)
+  // Comments state
   const [comments, setComments] = useState(() => loadCommentsForRecipe(recipeId))
   const [commentText, setCommentText] = useState('')
   const [commentRating, setCommentRating] = useState(5)
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      recipeApi.get(recipeId).catch(() => null),
+      recipeApi.listComments(recipeId).catch(() => null),
+    ]).then(([serverRecipe, serverComments]) => {
+      if (cancelled) return
+      if (serverRecipe) setRecipe(serverRecipe)
+      if (Array.isArray(serverComments)) {
+        setComments(
+          serverComments.map((c) => ({
+            ...c,
+            createdAt: formatCommentDate(c.createdAt),
+          }))
+        )
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [recipeId])
 
   // Compute displayed rating dynamically when user comments exist
   const displayedRating = useMemo(() => {
@@ -68,36 +96,35 @@ function RecipeDetailContent({ recipeId }) {
     setCompletedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
   }
 
-  const handleAddComment = (e) => {
+  const handleAddComment = async (e) => {
     e.preventDefault()
     if (!isAuthenticated || !profile) return
     const trimmed = commentText.trim()
     if (!trimmed) return
 
-    const newComment = {
-      id: `c_${Date.now()}`,
-      authorName: profile.name,
-      username: profile.username,
-      avatarUrl: profile.avatarUrl || null,
-      rating: commentRating,
-      text: trimmed,
-      createdAt: new Date().toLocaleDateString('ru-RU', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }),
-      isSeed: false,
+    try {
+      const created = await recipeApi.addComment(recipeId, {
+        rating: commentRating,
+        text: trimmed,
+      })
+      setComments((prev) => [
+        { ...created, createdAt: formatCommentDate(created.createdAt) },
+        ...prev,
+      ])
+      setCommentText('')
+      setCommentRating(5)
+    } catch (err) {
+      console.error('Failed to post comment:', err)
     }
-
-    saveUserCommentForRecipe(recipeId, newComment)
-    setComments((prev) => [newComment, ...prev])
-    setCommentText('')
-    setCommentRating(5)
   }
 
-  const handleDeleteComment = (commentId) => {
-    deleteUserCommentForRecipe(recipeId, commentId)
-    setComments((prev) => prev.filter((c) => c.id !== commentId))
+  const handleDeleteComment = async (commentId) => {
+    try {
+      await recipeApi.deleteComment(recipeId, commentId)
+      setComments((prev) => prev.filter((c) => c.id !== commentId))
+    } catch (err) {
+      console.error('Failed to delete comment:', err)
+    }
   }
 
   return (
