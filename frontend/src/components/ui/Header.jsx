@@ -1,4 +1,6 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import UserAvatar from './UserAvatar'
 import styles from './Header.module.css'
 
 const navLinks = [
@@ -10,6 +12,18 @@ const navLinks = [
 
 function Header() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const { isAuthenticated, profile, logout } = useAuth()
+
+  const isAuthPage =
+    location.pathname.startsWith('/auth') ||
+    location.pathname.startsWith('/login') ||
+    location.pathname.startsWith('/register')
+
+  const handleLogout = () => {
+    logout()
+    navigate('/auth')
+  }
 
   return (
     <header className={styles.header}>
@@ -25,6 +39,36 @@ function Header() {
           </Link>
         ))}
       </nav>
+
+      <div className={styles.authArea}>
+        {isAuthenticated && profile ? (
+          <>
+            <Link to="/profile" className={styles.userPill}>
+              <UserAvatar
+                src={profile.avatarUrl}
+                name={profile.name}
+                username={profile.username}
+                size={22}
+              />
+              <span>@{profile.username}</span>
+            </Link>
+            <button
+              type="button"
+              className={styles.logoutBtn}
+              onClick={handleLogout}
+            >
+              Выйти
+            </button>
+          </>
+        ) : (
+          <Link
+            to="/auth"
+            className={`${styles.loginLink} ${isAuthPage ? styles.loginLinkActive : ''}`}
+          >
+            Войти
+          </Link>
+        )}
+      </div>
     </header>
   )
 }

@@ -845,3 +845,62 @@
   background: #44cc08;
   box-shadow: 0 0 14px rgba(84, 240, 11, 0.4);
 }
+
+/* ── Mobile Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .page {
+    padding: 104px 14px 64px;
+  }
+
+  .weekTitle {
+    font-size: 16px;
+  }
+
+  .dayControlBar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .daysStrip {
+    gap: 4px;
+  }
+
+  .dayBadge {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+
+  .macroColumnsGrid {
+    gap: 4px;
+  }
+
+  .labelProteins,
+  .labelFats,
+  .labelCarbs,
+  .labelRsk,
+  .labelCalories {
+    font-size: 10px;
+  }
+
+  .macroValue,
+  .mealStatValue {
+    font-size: 11.5px;
+  }
+
+  .foodItemRow {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .foodNameCol {
+    flex: 1 0 100%;
+  }
+
+  .formRow3Grid,
+  .formRow2Grid {
+    grid-template-columns: 1fr;
+  }
+}

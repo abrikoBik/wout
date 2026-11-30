@@ -106,3 +106,21 @@
 .rotateBtnRight {
   right: 8px;
 }
+
+/* ── Mobile Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .title {
+    margin-top: 104px;
+    font-size: 18px;
+  }
+
+  .anatomy {
+    height: 130vh;
+    max-height: 760px;
+  }
+
+  .muscleBadge {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+}

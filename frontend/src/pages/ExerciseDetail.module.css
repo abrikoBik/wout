@@ -519,3 +519,59 @@
 .toggleTextDescBtn:hover {
   color: #7fff00;
 }
+
+/* ── Mobile Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .page {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    padding-top: 96px;
+  }
+
+  .anatomySide {
+    width: 100%;
+    height: 220px;
+  }
+
+  .contentSide {
+    width: 100%;
+    height: auto;
+    padding: 20px 16px 60px;
+    overflow-y: visible;
+  }
+
+  .exerciseTitle {
+    font-size: 22px;
+  }
+
+  .confirmBtn {
+    width: 100%;
+    align-self: stretch;
+    font-size: 17px;
+  }
+
+  .stepsList {
+    padding-right: 0;
+  }
+
+  .showVideoTab {
+    position: static;
+    transform: none;
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px 16px;
+  }
+
+  .showVideoTab:hover {
+    transform: none;
+  }
+
+  .tabText {
+    writing-mode: horizontal-tb;
+    text-orientation: initial;
+  }
+}

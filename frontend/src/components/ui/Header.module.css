@@ -51,3 +51,121 @@
   color: #ddeacc;
   font-weight: 600;
 }
+
+.authArea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.loginLink {
+  font-size: 13px;
+  font-weight: 700;
+  color: #040900;
+  background: #dcebcc;
+  text-decoration: none;
+  padding: 6px 14px;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.loginLink:hover,
+.loginLinkActive {
+  background: #54f00b;
+  color: #040900;
+}
+
+.userPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(22, 32, 16, 0.85);
+  border: 1px solid rgba(120, 150, 90, 0.5);
+  border-radius: 3px;
+  padding: 5px 10px;
+  color: #dcebcc;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease;
+}
+
+.userPill:hover {
+  border-color: #dcebcc;
+  color: #ffffff;
+}
+
+.userEmoji {
+  font-size: 13px;
+}
+
+.logoutBtn {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 3px;
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.logoutBtn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+/* ── Mobile Responsive Header ─────────────────────────── */
+@media (max-width: 768px) {
+  .header {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    background: rgba(4, 9, 0, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(100, 125, 80, 0.25);
+  }
+
+  .logo {
+    font-size: 20px;
+  }
+
+  .authArea {
+    margin-left: auto;
+    gap: 8px;
+  }
+
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    gap: 14px;
+    justify-content: space-between;
+    overflow-x: auto;
+    padding-top: 2px;
+    scrollbar-width: none;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .navLink {
+    font-size: 13px;
+  }
+
+  .userPill {
+    padding: 4px 8px;
+    font-size: 12px;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

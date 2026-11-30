@@ -1,0 +1,440 @@
+import { useState, useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  INITIAL_RECIPES,
+  RECIPE_CATEGORIES,
+  DIFFICULTY_LEVELS,
+  STORAGE_CUSTOM_RECIPES_KEY,
+  loadCustomRecipes,
+} from '../data/recipes'
+import styles from './Recipes.module.css'
+
+function Recipes() {
+  const navigate = useNavigate()
+  const [customRecipes, setCustomRecipes] = useState(() => loadCustomRecipes())
+
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState('Все')
+  const [selectedDifficulty, setSelectedDifficulty] = useState(0) // 0 = all
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+
+  // Form state for adding a custom recipe
+  const [formTitle, setFormTitle] = useState('')
+  const [formCategory, setFormCategory] = useState('Основные')
+  const [formDifficulty, setFormDifficulty] = useState(1)
+  const [formPrepTime, setFormPrepTime] = useState('25 мин')
+  const [formCalories, setFormCalories] = useState('')
+  const [formProteins, setFormProteins] = useState('')
+  const [formFats, setFormFats] = useState('')
+  const [formCarbs, setFormCarbs] = useState('')
+  const [formDescription, setFormDescription] = useState('')
+  const [formIngredients, setFormIngredients] = useState('')
+  const [formSteps, setFormSteps] = useState('')
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CUSTOM_RECIPES_KEY, JSON.stringify(customRecipes))
+    } catch (e) {
+      console.error('Failed to save custom recipes:', e)
+    }
+  }, [customRecipes])
+
+  const allRecipes = useMemo(
+    () => [...INITIAL_RECIPES, ...customRecipes],
+    [customRecipes]
+  )
+
+  const filteredRecipes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return allRecipes.filter((recipe) => {
+      if (selectedCategory !== 'Все' && recipe.category !== selectedCategory) {
+        return false
+      }
+      if (selectedDifficulty !== 0 && recipe.difficulty !== selectedDifficulty) {
+        return false
+      }
+      if (q) {
+        const inTitle = recipe.title.toLowerCase().includes(q)
+        const inDesc = recipe.description.toLowerCase().includes(q)
+        const inIngr = recipe.ingredients.some((i) => i.toLowerCase().includes(q))
+        return inTitle || inDesc || inIngr
+      }
+      return true
+    })
+  }, [allRecipes, searchQuery, selectedCategory, selectedDifficulty])
+
+  const handleCreateRecipe = (e) => {
+    e.preventDefault()
+    if (!formTitle.trim()) return
+
+    const p = Number(formProteins) || 0
+    const f = Number(formFats) || 0
+    const c = Number(formCarbs) || 0
+    const cal = Number(formCalories) || Math.round(p * 4 + f * 9 + c * 4)
+
+    const ingredientsList = formIngredients
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    const stepsList = formSteps
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    const newRecipe = {
+      id: `custom-${Date.now()}`,
+      title: formTitle.trim(),
+      rating: 5.0,
+      author: 'YOU',
+      difficulty: Number(formDifficulty) || 1,
+      category: formCategory,
+      prepTime: formPrepTime.trim() || '20 мин',
+      servings: 2,
+      image: '/recipes/chicken-quinoa.jpg',
+      kbzhu: {
+        calories: cal,
+        proteins: Number(p.toFixed(1)),
+        fats: Number(f.toFixed(1)),
+        carbs: Number(c.toFixed(1)),
+      },
+      description:
+        formDescription.trim() ||
+        'Авторский фитнес-рецепт, добавленный в вашу личную книгу WOUT.',
+      ingredients:
+        ingredientsList.length > 0
+          ? ingredientsList
+          : ['Основные ингредиенты по вкусу'],
+      steps:
+        stepsList.length > 0
+          ? stepsList
+          : ['Подготовьте продукты и приготовьте блюдо по своему вкусу.'],
+    }
+
+    setCustomRecipes((prev) => [...prev, newRecipe])
+    setIsAddModalOpen(false)
+    setFormTitle('')
+    setFormCalories('')
+    setFormProteins('')
+    setFormFats('')
+    setFormCarbs('')
+    setFormDescription('')
+    setFormIngredients('')
+    setFormSteps('')
+    navigate(`/recipes/${newRecipe.id}`)
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.container}>
+        {/* ── Filter & Search Controls ─────────────────────── */}
+        <div className={styles.controlsBar}>
+          <div className={styles.categoriesRow}>
+            {RECIPE_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`${styles.filterPill} ${selectedCategory === cat ? styles.filterPillActive : ''}`}
+                onClick={() => setSelectedCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.rightControls}>
+            <div className={styles.difficultyGroup}>
+              <button
+                type="button"
+                className={`${styles.diffBtn} ${selectedDifficulty === 0 ? styles.diffBtnActive : ''}`}
+                onClick={() => setSelectedDifficulty(0)}
+              >
+                Все
+              </button>
+              {[1, 2, 3].map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  className={`${styles.diffBtn} ${selectedDifficulty === lvl ? styles.diffBtnActive : ''}`}
+                  onClick={() =>
+                    setSelectedDifficulty((prev) => (prev === lvl ? 0 : lvl))
+                  }
+                >
+                  {DIFFICULTY_LEVELS[lvl].label}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              className={styles.searchInput}
+              placeholder="Поиск рецепта..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+
+            <button
+              type="button"
+              className={styles.addRecipeBtn}
+              onClick={() => setIsAddModalOpen(true)}
+            >
+              + Рецепт
+            </button>
+          </div>
+        </div>
+
+        {/* ── 3-Column Recipe Grid ─────────────────────────── */}
+        {filteredRecipes.length === 0 ? (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyText}>
+              По вашему запросу рецепты не найдены.
+            </p>
+            <button
+              type="button"
+              className={styles.resetFiltersBtn}
+              onClick={() => {
+                setSearchQuery('')
+                setSelectedCategory('Все')
+                setSelectedDifficulty(0)
+              }}
+            >
+              Сбросить фильтры
+            </button>
+          </div>
+        ) : (
+          <div className={styles.grid}>
+            {filteredRecipes.map((recipe) => (
+              <article
+                key={recipe.id}
+                className={styles.card}
+                onClick={() => navigate(`/recipes/${recipe.id}`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    navigate(`/recipes/${recipe.id}`)
+                  }
+                }}
+              >
+                <div className={styles.imageWrap}>
+                  <img
+                    src={recipe.image}
+                    alt={recipe.title}
+                    className={styles.cardImage}
+                    loading="lazy"
+                  />
+                </div>
+
+                {/* КБЖУ Bar */}
+                <div className={styles.kbzhuBar}>
+                  <span className={styles.kbzhuLabel}>КБЖУ</span>
+                  <span className={styles.kbzhuCalories}>
+                    {recipe.kbzhu.calories} ккал
+                  </span>
+                  <span className={styles.kbzhuProteins}>
+                    {recipe.kbzhu.proteins} г
+                  </span>
+                  <span className={styles.kbzhuFats}>
+                    {recipe.kbzhu.fats} г
+                  </span>
+                  <span className={styles.kbzhuCarbs}>
+                    {recipe.kbzhu.carbs} г
+                  </span>
+                </div>
+
+                {/* Light Mint Title Strip */}
+                <div className={styles.titleBar}>
+                  <h2 className={styles.cardTitle}>{recipe.title}</h2>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Add Custom Recipe Modal ──────────────────────── */}
+      {isAddModalOpen && (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => setIsAddModalOpen(false)}
+        >
+          <div
+            className={styles.modalCard}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>Новый рецепт</h3>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                onClick={() => setIsAddModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateRecipe} className={styles.recipeForm}>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Название блюда *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Например: Творожная запеканка с ягодами"
+                  className={styles.formInput}
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.formRow3Grid}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Категория</label>
+                  <select
+                    className={styles.formInput}
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value)}
+                  >
+                    {RECIPE_CATEGORIES.filter((c) => c !== 'Все').map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Сложность</label>
+                  <select
+                    className={styles.formInput}
+                    value={formDifficulty}
+                    onChange={(e) => setFormDifficulty(Number(e.target.value))}
+                  >
+                    <option value={1}>ЛЕГКО</option>
+                    <option value={2}>СРЕДНЕ</option>
+                    <option value={3}>СЛОЖНО</option>
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Время</label>
+                  <input
+                    type="text"
+                    placeholder="25 мин"
+                    className={styles.formInput}
+                    value={formPrepTime}
+                    onChange={(e) => setFormPrepTime(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.formRow4Grid}>
+                <div className={styles.formGroup}>
+                  <label className={styles.labelCalories}>Ккал</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="450"
+                    className={styles.formInput}
+                    value={formCalories}
+                    onChange={(e) => setFormCalories(e.target.value)}
+                  />
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.labelProteins}>Белки (г)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="30"
+                    className={styles.formInput}
+                    value={formProteins}
+                    onChange={(e) => setFormProteins(e.target.value)}
+                  />
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.labelFats}>Жиры (г)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="12"
+                    className={styles.formInput}
+                    value={formFats}
+                    onChange={(e) => setFormFats(e.target.value)}
+                  />
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.labelCarbs}>Углеводы (г)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="45"
+                    className={styles.formInput}
+                    value={formCarbs}
+                    onChange={(e) => setFormCarbs(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Описание</label>
+                <textarea
+                  rows={2}
+                  placeholder="Краткое описание блюда..."
+                  className={styles.formTextarea}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.formRow2Grid}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    Ингредиенты (по одному на строке)
+                  </label>
+                  <textarea
+                    rows={4}
+                    placeholder={'200 г творога\n2 яйца\n50 г овсянки'}
+                    className={styles.formTextarea}
+                    value={formIngredients}
+                    onChange={(e) => setFormIngredients(e.target.value)}
+                  />
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>
+                    Шаги (по одному на строке)
+                  </label>
+                  <textarea
+                    rows={4}
+                    placeholder={'Смешайте ингредиенты.\nЗапекайте 25 минут при 180°C.'}
+                    className={styles.formTextarea}
+                    value={formSteps}
+                    onChange={(e) => setFormSteps(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  className={styles.cancelBtn}
+                  onClick={() => setIsAddModalOpen(false)}
+                >
+                  Отмена
+                </button>
+                <button type="submit" className={styles.submitBtn}>
+                  Сохранить рецепт
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default Recipes

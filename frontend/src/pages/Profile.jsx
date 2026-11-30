@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useMemo, useRef } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import UserAvatar from '../components/ui/UserAvatar'
+import { processAvatarFile } from '../utils/avatar'
 import {
-  INITIAL_PROFILES,
-  AVATAR_OPTIONS,
   GOAL_OPTIONS,
   LEVEL_OPTIONS,
   COMMON_EXERCISES,
@@ -11,58 +12,16 @@ import {
 } from '../data/profilesData'
 import styles from './Profile.module.css'
 
-const STORAGE_PROFILES_KEY = 'wout_profiles_data_v1'
-const STORAGE_ACTIVE_ID_KEY = 'wout_active_profile_id_v1'
-
 const WEEKDAY_NAMES = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 export default function Profile() {
-  // Profiles list
-  const [profiles, setProfiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_PROFILES_KEY)
-      if (saved) return JSON.parse(saved)
-    } catch (e) {
-      console.error('Failed to load profiles from localStorage:', e)
-    }
-    return INITIAL_PROFILES
-  })
+  const navigate = useNavigate()
+  const { isAuthenticated, profile: currentProfile, updateProfile, logout } = useAuth()
+  const heroFileInputRef = useRef(null)
+  const modalFileInputRef = useRef(null)
 
-  // Active profile ID
-  const [activeProfileId, setActiveProfileId] = useState(() => {
-    try {
-      const savedId = localStorage.getItem(STORAGE_ACTIVE_ID_KEY)
-      if (savedId) return savedId
-    } catch (e) {
-      console.error('Failed to load active profile ID:', e)
-    }
-    return INITIAL_PROFILES[0].id
-  })
-
-  // Current active profile
-  const currentProfile = useMemo(() => {
-    return profiles.find((p) => p.id === activeProfileId) || profiles[0] || INITIAL_PROFILES[0]
-  }, [profiles, activeProfileId])
-
-  // Save to localStorage on change
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles))
-    } catch (e) {
-      console.error('Failed to save profiles to localStorage:', e)
-    }
-  }, [profiles])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_ACTIVE_ID_KEY, activeProfileId)
-    } catch (e) {
-      console.error('Failed to save active profile ID:', e)
-    }
-  }, [activeProfileId])
-
-  // Active tab
-  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'metrics' | 'records' | 'allProfiles'
+  // Active tab: 'overview' | 'metrics' | 'records'
+  const [activeTab, setActiveTab] = useState('overview')
 
   // Toast notice
   const [toastMessage, setToastMessage] = useState('')
@@ -73,7 +32,6 @@ export default function Profile() {
 
   // Modals state
   const [isEditingProfile, setIsEditingProfile] = useState(false)
-  const [isCreatingProfile, setIsCreatingProfile] = useState(false)
   const [isAddingMeasurement, setIsAddingMeasurement] = useState(false)
   const [isAddingRecord, setIsAddingRecord] = useState(false)
 
@@ -96,20 +54,63 @@ export default function Profile() {
     category: COMMON_EXERCISES[0].category,
   })
 
-  // ── Handlers: Switch / Update / Create Profile ──────────────
-  const handleSwitchProfile = (id) => {
-    setActiveProfileId(id)
-    const p = profiles.find((item) => item.id === id)
-    if (p) {
-      showToast(`Переключено на профиль: ${p.name}`)
+  // Weight goal progress percent
+  const weightProgress = useMemo(() => {
+    if (!currentProfile) return 0
+    const cur = currentProfile.currentWeight || 75
+    const start = currentProfile.startWeight || 70
+    const target = currentProfile.targetWeight || 80
+    const totalDiff = Math.abs(target - start)
+    if (totalDiff === 0) return 100
+    const progressDiff = Math.abs(cur - start)
+    return Math.min(100, Math.round((progressDiff / totalDiff) * 100))
+  }, [currentProfile])
+
+  if (!isAuthenticated || !currentProfile) {
+    return <Navigate to="/auth" state={{ from: '/profile' }} replace />
+  }
+
+  const handleLogout = () => {
+    logout()
+    navigate('/auth', { replace: true })
+  }
+
+  const handleHeroAvatarUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await processAvatarFile(file)
+      updateProfile((prev) => ({ ...prev, avatarUrl: dataUrl }))
+      showToast('Фото профиля обновлено!')
+    } catch (err) {
+      showToast(err.message || 'Не удалось загрузить фото')
     }
   }
 
+  const handleHeroAvatarReset = () => {
+    updateProfile((prev) => ({ ...prev, avatarUrl: null }))
+    showToast('Фото профиля сброшено')
+  }
+
+  const handleModalAvatarUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await processAvatarFile(file)
+      setProfileFormData((prev) => ({ ...prev, avatarUrl: dataUrl }))
+    } catch (err) {
+      showToast(err.message || 'Не удалось загрузить фото')
+    }
+  }
+
+  // ── Handlers: Update Profile ─────────────────────────────────
   const openEditModal = () => {
     setProfileFormData({
       name: currentProfile.name,
       username: currentProfile.username,
-      avatarEmoji: currentProfile.avatarEmoji || '⚡',
+      avatarUrl: currentProfile.avatarUrl || null,
       badge: currentProfile.badge,
       goal: currentProfile.goal,
       bio: currentProfile.bio,
@@ -126,141 +127,21 @@ export default function Profile() {
 
   const handleSaveProfile = (e) => {
     e.preventDefault()
-    setProfiles((prev) =>
-      prev.map((p) => {
-        if (p.id === currentProfile.id) {
-          return {
-            ...p,
-            ...profileFormData,
-            age: Number(profileFormData.age) || p.age,
-            height: Number(profileFormData.height) || p.height,
-            currentWeight: Number(profileFormData.currentWeight) || p.currentWeight,
-            startWeight: Number(profileFormData.startWeight) || p.startWeight,
-            targetWeight: Number(profileFormData.targetWeight) || p.targetWeight,
-            bodyFat: Number(profileFormData.bodyFat) || p.bodyFat,
-          }
-        }
-        return p
-      })
-    )
+    updateProfile((prev) => ({
+      ...prev,
+      ...profileFormData,
+      age: Number(profileFormData.age) || prev.age,
+      height: Number(profileFormData.height) || prev.height,
+      currentWeight: Number(profileFormData.currentWeight) || prev.currentWeight,
+      startWeight: Number(profileFormData.startWeight) || prev.startWeight,
+      targetWeight: Number(profileFormData.targetWeight) || prev.targetWeight,
+      bodyFat: Number(profileFormData.bodyFat) || prev.bodyFat,
+    }))
     setIsEditingProfile(false)
     showToast('Профиль успешно обновлен!')
   }
 
-  const openCreateModal = () => {
-    setProfileFormData({
-      name: '',
-      username: '',
-      avatarEmoji: AVATAR_OPTIONS[0],
-      badge: LEVEL_OPTIONS[1],
-      goal: GOAL_OPTIONS[0],
-      bio: '',
-      gender: 'Мужской',
-      age: 25,
-      height: 180,
-      currentWeight: 75,
-      startWeight: 75,
-      targetWeight: 80,
-      bodyFat: 15,
-    })
-    setIsCreatingProfile(true)
-  }
-
-  const handleCreateProfile = (e) => {
-    e.preventDefault()
-    if (!profileFormData.name.trim()) return
-
-    const newId = `profile_${Date.now()}`
-    const newProfile = {
-      id: newId,
-      isDefault: false,
-      name: profileFormData.name.trim(),
-      username: (profileFormData.username || profileFormData.name.toLowerCase().replace(/\s+/g, '_')).trim(),
-      avatarEmoji: profileFormData.avatarEmoji || '⚡',
-      avatarColor: '#54f00b',
-      badge: profileFormData.badge || 'Новичок',
-      goal: profileFormData.goal || GOAL_OPTIONS[0],
-      bio: profileFormData.bio.trim() || 'Новый атлет в WOUT.',
-      gender: profileFormData.gender || 'Мужской',
-      age: Number(profileFormData.age) || 25,
-      height: Number(profileFormData.height) || 180,
-      currentWeight: Number(profileFormData.currentWeight) || 75,
-      startWeight: Number(profileFormData.startWeight) || 75,
-      targetWeight: Number(profileFormData.targetWeight) || 80,
-      bodyFat: Number(profileFormData.bodyFat) || 15,
-      joinedDate: 'Ноябрь 2026',
-      stats: {
-        totalWorkouts: 0,
-        totalTonnageKg: 0,
-        totalSets: 0,
-        trainingHours: 0,
-        currentStreak: 0,
-      },
-      measurements: {
-        chest: 100,
-        biceps: 35,
-        waist: 80,
-        hips: 95,
-        shoulders: 115,
-        neck: 38,
-        calves: 36,
-        lastUpdated: 'Сегодня',
-      },
-      measurementHistory: [
-        {
-          date: new Date().toLocaleDateString('ru-RU'),
-          weight: Number(profileFormData.currentWeight) || 75,
-          chest: 100,
-          biceps: 35,
-          waist: 80,
-        },
-      ],
-      personalRecords: [],
-      muscleDistribution: [
-        { name: 'Грудные мышцы', workouts: 0, sets: 0, percent: 25 },
-        { name: 'Спина', workouts: 0, sets: 0, percent: 25 },
-        { name: 'Ноги', workouts: 0, sets: 0, percent: 25 },
-        { name: 'Плечи и руки', workouts: 0, sets: 0, percent: 25 },
-      ],
-      activityCalendar: [
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-      ],
-      activePlanName: 'Базовый план WOUT',
-      activePlanDays: 3,
-      nutritionTarget: {
-        calories: 2200,
-        proteins: 140,
-        fats: 50,
-        carbs: 200,
-      },
-    }
-
-    setProfiles((prev) => [...prev, newProfile])
-    setActiveProfileId(newId)
-    setIsCreatingProfile(false)
-    showToast(`Создан новый профиль: ${newProfile.name}`)
-  }
-
-  const handleDeleteProfile = (id) => {
-    if (profiles.length <= 1) {
-      alert('Нельзя удалить единственный профиль.')
-      return
-    }
-    const p = profiles.find((item) => item.id === id)
-    if (window.confirm(`Вы уверены, что хотите удалить профиль "${p?.name}"?`)) {
-      setProfiles((prev) => prev.filter((item) => item.id !== id))
-      if (activeProfileId === id) {
-        const remaining = profiles.filter((item) => item.id !== id)
-        setActiveProfileId(remaining[0].id)
-      }
-      showToast('Профиль удален')
-    }
-  }
-
-  // ── Handlers: Measurements ──────────────────────────────────
+  // ── Handlers: Measurements ───────────────────────────────────
   const openMeasurementModal = () => {
     setMeasureFormData({
       weight: currentProfile.currentWeight || '',
@@ -303,24 +184,17 @@ export default function Profile() {
       waist: newMeasurements.waist,
     }
 
-    setProfiles((prev) =>
-      prev.map((p) => {
-        if (p.id === currentProfile.id) {
-          return {
-            ...p,
-            currentWeight: newWeight,
-            measurements: newMeasurements,
-            measurementHistory: [newHistoryEntry, ...(p.measurementHistory || [])],
-          }
-        }
-        return p
-      })
-    )
+    updateProfile((prev) => ({
+      ...prev,
+      currentWeight: newWeight,
+      measurements: newMeasurements,
+      measurementHistory: [newHistoryEntry, ...(prev.measurementHistory || [])],
+    }))
     setIsAddingMeasurement(false)
     showToast('Замеры успешно зафиксированы!')
   }
 
-  // ── Handlers: Personal Records ──────────────────────────────
+  // ── Handlers: Personal Records ───────────────────────────────
   const openRecordModal = () => {
     setRecordFormData({
       exercise: COMMON_EXERCISES[0].name,
@@ -348,77 +222,44 @@ export default function Profile() {
       category: recordFormData.category || 'Общее',
     }
 
-    setProfiles((prev) =>
-      prev.map((p) => {
-        if (p.id === currentProfile.id) {
-          return {
-            ...p,
-            personalRecords: [newRecord, ...(p.personalRecords || [])],
-          }
-        }
-        return p
-      })
-    )
+    updateProfile((prev) => ({
+      ...prev,
+      personalRecords: [newRecord, ...(prev.personalRecords || [])],
+    }))
     setIsAddingRecord(false)
     showToast('Силовой рекорд добавлен!')
   }
 
   const handleDeleteRecord = (recordId) => {
-    setProfiles((prev) =>
-      prev.map((p) => {
-        if (p.id === currentProfile.id) {
-          return {
-            ...p,
-            personalRecords: (p.personalRecords || []).filter((r) => r.id !== recordId),
-          }
-        }
-        return p
-      })
-    )
+    updateProfile((prev) => ({
+      ...prev,
+      personalRecords: (prev.personalRecords || []).filter((r) => r.id !== recordId),
+    }))
     showToast('Рекорд удален')
   }
 
-  // ── Toggle Activity Day in Heatmap ──────────────────────────
+  // ── Toggle Activity Day in Heatmap ───────────────────────────
   const toggleActivityCell = (weekIdx, dayIdx) => {
-    setProfiles((prev) =>
-      prev.map((p) => {
-        if (p.id === currentProfile.id) {
-          const cal = [...(p.activityCalendar || [[0, 0, 0, 0, 0, 0, 0]])]
-          const row = [...(cal[weekIdx] || [0, 0, 0, 0, 0, 0, 0])]
-          row[dayIdx] = row[dayIdx] === 1 ? 0 : 1
-          cal[weekIdx] = row
+    updateProfile((prev) => {
+      const cal = [...(prev.activityCalendar || [[0, 0, 0, 0, 0, 0, 0]])]
+      const row = [...(cal[weekIdx] || [0, 0, 0, 0, 0, 0, 0])]
+      row[dayIdx] = row[dayIdx] === 1 ? 0 : 1
+      cal[weekIdx] = row
 
-          // Adjust stats
-          const workoutsCount = cal.flat().filter((v) => v === 1).length
-          return {
-            ...p,
-            activityCalendar: cal,
-            stats: {
-              ...p.stats,
-              totalWorkouts: Math.max(workoutsCount, p.stats?.totalWorkouts || 0),
-            },
-          }
-        }
-        return p
-      })
-    )
+      const workoutsCount = cal.flat().filter((v) => v === 1).length
+      return {
+        ...prev,
+        activityCalendar: cal,
+        stats: {
+          ...prev.stats,
+          totalWorkouts: Math.max(workoutsCount, prev.stats?.totalWorkouts || 0),
+        },
+      }
+    })
   }
 
-  // Calculated values
   const bmiData = calculateBMI(currentProfile.currentWeight, currentProfile.height)
   const current1RMPreview = calculate1RM(recordFormData.weight, recordFormData.reps)
-
-  // Weight goal progress percent
-  const weightProgress = useMemo(() => {
-    const cur = currentProfile.currentWeight || 75
-    const start = currentProfile.startWeight || 70
-    const target = currentProfile.targetWeight || 80
-    const totalDiff = Math.abs(target - start)
-    if (totalDiff === 0) return 100
-    const progressDiff = Math.abs(cur - start)
-    const percent = Math.min(100, Math.round((progressDiff / totalDiff) * 100))
-    return percent
-  }, [currentProfile])
 
   return (
     <div className={styles.page}>
@@ -428,57 +269,68 @@ export default function Profile() {
           <div>
             <h1 className={styles.pageTitle}>ПРОФИЛЬ</h1>
             <span className={styles.headerSub}>
-              Управление профилями атлетов • WOUT PERFORMANCE
+              Личный аккаунт атлета • WOUT PERFORMANCE
             </span>
           </div>
 
           <div className={styles.headerActions}>
             <button
               type="button"
-              className={styles.addProfilePillBtn}
-              onClick={openCreateModal}
-              title="Создать новый профиль атлета"
+              className={styles.logoutBtn}
+              onClick={handleLogout}
+              title="Выйти из аккаунта"
             >
-              + Новый профиль
+              Выйти
             </button>
-          </div>
-        </div>
-
-        {/* ── Profile Switcher Pills ─────────────────────────── */}
-        <div className={styles.switcherBar}>
-          <span className={styles.switcherLabel}>Профили:</span>
-          <div className={styles.profilesPillsRow}>
-            {profiles.map((p) => {
-              const isActive = p.id === currentProfile.id
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`${styles.profilePill} ${isActive ? styles.profilePillActive : ''}`}
-                  onClick={() => handleSwitchProfile(p.id)}
-                >
-                  <span className={styles.pillEmoji}>{p.avatarEmoji || '⚡'}</span>
-                  <span>{p.name}</span>
-                  {isActive && <span className={styles.pillSub}>● Активен</span>}
-                </button>
-              )
-            })}
           </div>
         </div>
 
         {/* ── Hero Profile Card ──────────────────────────────── */}
         <div className={styles.heroCard}>
           <div className={styles.avatarCol}>
-            <div className={styles.avatarRing}>
-              <span>{currentProfile.avatarEmoji || '⚡'}</span>
+            <div
+              className={styles.avatarUploadTrigger}
+              onClick={() => heroFileInputRef.current?.click()}
+              title="Нажмите, чтобы загрузить фото профиля"
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  heroFileInputRef.current?.click()
+                }
+              }}
+            >
+              <UserAvatar
+                src={currentProfile.avatarUrl}
+                name={currentProfile.name}
+                username={currentProfile.username}
+                size={92}
+              />
             </div>
+            <input
+              ref={heroFileInputRef}
+              type="file"
+              accept="image/*"
+              className={styles.hiddenFileInput}
+              onChange={handleHeroAvatarUpload}
+            />
             <button
               type="button"
               className={styles.avatarChangeBtn}
-              onClick={openEditModal}
+              onClick={() => heroFileInputRef.current?.click()}
             >
-              Сменить
+              {currentProfile.avatarUrl ? 'Сменить фото' : 'Загрузить фото'}
             </button>
+            {currentProfile.avatarUrl && (
+              <button
+                type="button"
+                className={styles.avatarResetBtn}
+                onClick={handleHeroAvatarReset}
+              >
+                Сбросить фото
+              </button>
+            )}
           </div>
 
           <div className={styles.heroInfo}>
@@ -486,6 +338,9 @@ export default function Profile() {
               <span className={styles.athleteName}>{currentProfile.name}</span>
               <span className={styles.verifiedBadge} title="Верифицированный профиль">✓</span>
               <span className={styles.usernameText}>@{currentProfile.username}</span>
+              {currentProfile.email && (
+                <span className={styles.usernameText}>• {currentProfile.email}</span>
+              )}
             </div>
 
             <div className={styles.badgesList}>
@@ -516,17 +371,10 @@ export default function Profile() {
             >
               Редактировать
             </button>
-            <button
-              type="button"
-              className={styles.allProfilesBtn}
-              onClick={() => setActiveTab('allProfiles')}
-            >
-              Все профили ({profiles.length})
-            </button>
           </div>
         </div>
 
-        {/* ── 4-Col Key Stats Box (Matches PlanCreator Stats) ─── */}
+        {/* ── 4-Col Key Stats Box ────────────────────────────── */}
         <div className={styles.statsCard}>
           <div className={styles.statColumn}>
             <span className={styles.statLabel}>Тренировок</span>
@@ -586,21 +434,11 @@ export default function Profile() {
           >
             Силовые рекорды (1RM)
           </button>
-          <button
-            type="button"
-            className={`${styles.navTab} ${activeTab === 'allProfiles' ? styles.navTabActive : ''}`}
-            onClick={() => setActiveTab('allProfiles')}
-          >
-            Все профили ({profiles.length})
-          </button>
         </div>
 
-        {/* ────────────────────────────────────────────────────── */}
         {/* ── TAB 1: Обзор и Активность ───────────────────────── */}
-        {/* ────────────────────────────────────────────────────── */}
         {activeTab === 'overview' && (
           <div className={styles.tabContent}>
-            {/* Heatmap Section */}
             <div className={styles.card}>
               <div className={styles.cardHeaderRow}>
                 <div>
@@ -645,7 +483,6 @@ export default function Profile() {
               </div>
             </div>
 
-            {/* Muscle Distribution Breakdown */}
             <div className={styles.card}>
               <div className={styles.cardHeaderRow}>
                 <div>
@@ -676,7 +513,6 @@ export default function Profile() {
               </div>
             </div>
 
-            {/* Quick Links Cards to Plan & Calories */}
             <div className={styles.quickLinksGrid}>
               <div className={styles.quickLinkCard}>
                 <div>
@@ -712,12 +548,9 @@ export default function Profile() {
           </div>
         )}
 
-        {/* ────────────────────────────────────────────────────── */}
         {/* ── TAB 2: Антропометрия и Замеры ───────────────────── */}
-        {/* ────────────────────────────────────────────────────── */}
         {activeTab === 'metrics' && (
           <div className={styles.tabContent}>
-            {/* Weight Goal Progress Card */}
             <div className={styles.card}>
               <div className={styles.cardHeaderRow}>
                 <div>
@@ -764,7 +597,6 @@ export default function Profile() {
                 </div>
               </div>
 
-              {/* BMI Card */}
               <div className={styles.bmiCard}>
                 <div>
                   <span className={styles.weightMetricLabel}>Индекс массы тела (ИМТ):</span>
@@ -793,7 +625,6 @@ export default function Profile() {
               </div>
             </div>
 
-            {/* Girth Measurements Tiles */}
             <div className={styles.card}>
               <div className={styles.cardHeaderRow}>
                 <div>
@@ -843,7 +674,6 @@ export default function Profile() {
               </div>
             </div>
 
-            {/* Measurement History Table */}
             <div className={styles.card}>
               <div className={styles.cardHeaderRow}>
                 <h3 className={styles.cardTitle}>Журнал контрольных замеров</h3>
@@ -877,9 +707,7 @@ export default function Profile() {
           </div>
         )}
 
-        {/* ────────────────────────────────────────────────────── */}
         {/* ── TAB 3: Силовые рекорды (1RM) ────────────────────── */}
-        {/* ────────────────────────────────────────────────────── */}
         {activeTab === 'records' && (
           <div className={styles.tabContent}>
             <div className={styles.card}>
@@ -944,112 +772,9 @@ export default function Profile() {
             </div>
           </div>
         )}
-
-        {/* ────────────────────────────────────────────────────── */}
-        {/* ── TAB 4: Все профили (Каталог профилей) ───────────── */}
-        {/* ────────────────────────────────────────────────────── */}
-        {activeTab === 'allProfiles' && (
-          <div className={styles.tabContent}>
-            <div className={styles.card}>
-              <div className={styles.cardHeaderRow}>
-                <div>
-                  <h3 className={styles.cardTitle}>Каталог профилей атлетов</h3>
-                  <span className={styles.cardSubTitle}>
-                    Переключайтесь между атлетами, создавайте новые профили или настраивайте текущие
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className={styles.editProfileBtn}
-                  onClick={openCreateModal}
-                >
-                  + Создать новый профиль
-                </button>
-              </div>
-
-              <div className={styles.allProfilesGrid}>
-                {profiles.map((p) => {
-                  const isActive = p.id === currentProfile.id
-                  return (
-                    <div
-                      key={p.id}
-                      className={`${styles.profileDirectoryCard} ${
-                        isActive ? styles.profileDirectoryCardActive : ''
-                      }`}
-                    >
-                      {isActive && (
-                        <span className={styles.activeProfileBadge}>● Активен</span>
-                      )}
-
-                      <div className={styles.dirCardHeader}>
-                        <div className={styles.dirAvatar}>
-                          <span>{p.avatarEmoji || '⚡'}</span>
-                        </div>
-                        <div className={styles.dirNames}>
-                          <span className={styles.dirName}>{p.name}</span>
-                          <span className={styles.dirUsername}>@{p.username} • {p.badge}</span>
-                        </div>
-                      </div>
-
-                      <div className={styles.dirMetricsGrid}>
-                        <div className={styles.dirMetricCol}>
-                          <span className={styles.dirMetricLabel}>Вес</span>
-                          <span className={styles.dirMetricVal}>{p.currentWeight} кг</span>
-                        </div>
-                        <div className={styles.dirMetricCol}>
-                          <span className={styles.dirMetricLabel}>Рост</span>
-                          <span className={styles.dirMetricVal}>{p.height} см</span>
-                        </div>
-                        <div className={styles.dirMetricCol}>
-                          <span className={styles.dirMetricLabel}>Трен.</span>
-                          <span className={styles.dirMetricVal}>{p.stats?.totalWorkouts || 0}</span>
-                        </div>
-                      </div>
-
-                      <div className={styles.dirActionsRow}>
-                        <button
-                          type="button"
-                          className={styles.selectProfileBtn}
-                          disabled={isActive}
-                          onClick={() => handleSwitchProfile(p.id)}
-                        >
-                          {isActive ? 'Текущий профиль' : 'Выбрать профиль'}
-                        </button>
-                        {profiles.length > 1 && (
-                          <button
-                            type="button"
-                            className={styles.deleteProfileBtn}
-                            onClick={() => handleDeleteProfile(p.id)}
-                            title="Удалить профиль"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-
-                {/* Create Profile Card */}
-                <div
-                  className={styles.createProfileCard}
-                  onClick={openCreateModal}
-                >
-                  <span className={styles.createProfileIcon}>+</span>
-                  <span className={styles.createProfileTitle}>Добавить профиль</span>
-                  <span className={styles.createProfileSub}>
-                    Создайте отдельный профиль для напарника, клиента или новой цели
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* ────────────────────────────────────────────────────── */}
       {/* ── MODAL 1: Редактировать профиль ───────────────────── */}
-      {/* ────────────────────────────────────────────────────── */}
       {isEditingProfile && (
         <div
           className={styles.modalBackdrop}
@@ -1072,24 +797,41 @@ export default function Profile() {
 
             <form onSubmit={handleSaveProfile} className={styles.modalForm}>
               <div className={styles.formGroup}>
-                <label>Аватар:</label>
-                <div className={styles.avatarPickerRow}>
-                  {AVATAR_OPTIONS.map((emoji) => (
+                <label>Фото профиля:</label>
+                <div className={styles.modalAvatarRow}>
+                  <UserAvatar
+                    src={profileFormData.avatarUrl}
+                    name={profileFormData.name}
+                    username={profileFormData.username}
+                    size={64}
+                  />
+                  <div className={styles.modalAvatarActions}>
+                    <input
+                      ref={modalFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className={styles.hiddenFileInput}
+                      onChange={handleModalAvatarUpload}
+                    />
                     <button
-                      key={emoji}
                       type="button"
-                      className={`${styles.avatarOptionBtn} ${
-                        profileFormData.avatarEmoji === emoji
-                          ? styles.avatarOptionSelected
-                          : ''
-                      }`}
-                      onClick={() =>
-                        setProfileFormData({ ...profileFormData, avatarEmoji: emoji })
-                      }
+                      className={styles.uploadPhotoBtn}
+                      onClick={() => modalFileInputRef.current?.click()}
                     >
-                      {emoji}
+                      {profileFormData.avatarUrl ? 'Выбрать другое фото' : 'Загрузить фото'}
                     </button>
-                  ))}
+                    {profileFormData.avatarUrl && (
+                      <button
+                        type="button"
+                        className={styles.removePhotoBtn}
+                        onClick={() =>
+                          setProfileFormData({ ...profileFormData, avatarUrl: null })
+                        }
+                      >
+                        Сбросить фото
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1249,195 +991,7 @@ export default function Profile() {
         </div>
       )}
 
-      {/* ────────────────────────────────────────────────────── */}
-      {/* ── MODAL 2: Создать новый профиль ───────────────────── */}
-      {/* ────────────────────────────────────────────────────── */}
-      {isCreatingProfile && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => setIsCreatingProfile(false)}
-        >
-          <div
-            className={styles.modalCard}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>Создание профиля атлета</h3>
-              <button
-                type="button"
-                className={styles.modalCloseBtn}
-                onClick={() => setIsCreatingProfile(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className={styles.modalSubheading}>
-              Заполните основные данные нового атлета для индивидуального отслеживания плана и рекордов.
-            </p>
-
-            <form onSubmit={handleCreateProfile} className={styles.modalForm}>
-              <div className={styles.formGroup}>
-                <label>Выберите аватар:</label>
-                <div className={styles.avatarPickerRow}>
-                  {AVATAR_OPTIONS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      className={`${styles.avatarOptionBtn} ${
-                        profileFormData.avatarEmoji === emoji
-                          ? styles.avatarOptionSelected
-                          : ''
-                      }`}
-                      onClick={() =>
-                        setProfileFormData({ ...profileFormData, avatarEmoji: emoji })
-                      }
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={styles.formRow2}>
-                <div className={styles.formGroup}>
-                  <label>Имя и фамилия:</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Например: Иван Смирнов"
-                    className={styles.formInput}
-                    value={profileFormData.name}
-                    onChange={(e) =>
-                      setProfileFormData({ ...profileFormData, name: e.target.value })
-                    }
-                  />
-                </div>
-                <div className={styles.formGroup}>
-                  <label>Никнейм:</label>
-                  <input
-                    type="text"
-                    placeholder="ivan_wout"
-                    className={styles.formInput}
-                    value={profileFormData.username}
-                    onChange={(e) =>
-                      setProfileFormData({ ...profileFormData, username: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className={styles.formRow2}>
-                <div className={styles.formGroup}>
-                  <label>Уровень подготовки:</label>
-                  <select
-                    className={styles.formSelect}
-                    value={profileFormData.badge}
-                    onChange={(e) =>
-                      setProfileFormData({ ...profileFormData, badge: e.target.value })
-                    }
-                  >
-                    {LEVEL_OPTIONS.map((lvl) => (
-                      <option key={lvl} value={lvl}>{lvl}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className={styles.formGroup}>
-                  <label>Главная цель:</label>
-                  <select
-                    className={styles.formSelect}
-                    value={profileFormData.goal}
-                    onChange={(e) =>
-                      setProfileFormData({ ...profileFormData, goal: e.target.value })
-                    }
-                  >
-                    {GOAL_OPTIONS.map((goal) => (
-                      <option key={goal} value={goal}>{goal}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className={styles.formRow3}>
-                <div className={styles.formGroup}>
-                  <label>Возраст:</label>
-                  <input
-                    type="number"
-                    min="12"
-                    max="100"
-                    className={styles.formInput}
-                    value={profileFormData.age}
-                    onChange={(e) =>
-                      setProfileFormData({ ...profileFormData, age: e.target.value })
-                    }
-                  />
-                </div>
-                <div className={styles.formGroup}>
-                  <label>Рост (см):</label>
-                  <input
-                    type="number"
-                    min="100"
-                    max="250"
-                    className={styles.formInput}
-                    value={profileFormData.height}
-                    onChange={(e) =>
-                      setProfileFormData({ ...profileFormData, height: e.target.value })
-                    }
-                  />
-                </div>
-                <div className={styles.formGroup}>
-                  <label>Вес (кг):</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="30"
-                    max="250"
-                    className={styles.formInput}
-                    value={profileFormData.currentWeight}
-                    onChange={(e) =>
-                      setProfileFormData({
-                        ...profileFormData,
-                        currentWeight: e.target.value,
-                        startWeight: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className={styles.formGroup}>
-                <label>Целевой вес (кг):</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  className={styles.formInput}
-                  value={profileFormData.targetWeight}
-                  onChange={(e) =>
-                    setProfileFormData({ ...profileFormData, targetWeight: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className={styles.formActions}>
-                <button
-                  type="button"
-                  className={styles.cancelBtn}
-                  onClick={() => setIsCreatingProfile(false)}
-                >
-                  Отмена
-                </button>
-                <button type="submit" className={styles.submitBtn}>
-                  Создать профиль
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ────────────────────────────────────────────────────── */}
-      {/* ── MODAL 3: Внести новые замеры ─────────────────────── */}
-      {/* ────────────────────────────────────────────────────── */}
+      {/* ── MODAL 2: Внести новые замеры ─────────────────────── */}
       {isAddingMeasurement && (
         <div
           className={styles.modalBackdrop}
@@ -1589,9 +1143,7 @@ export default function Profile() {
         </div>
       )}
 
-      {/* ────────────────────────────────────────────────────── */}
-      {/* ── MODAL 4: Добавить силовой рекорд ─────────────────── */}
-      {/* ────────────────────────────────────────────────────── */}
+      {/* ── MODAL 3: Добавить силовой рекорд ─────────────────── */}
       {isAddingRecord && (
         <div
           className={styles.modalBackdrop}
@@ -1668,7 +1220,6 @@ export default function Profile() {
                 </div>
               </div>
 
-              {/* Live 1RM Calculation Preview */}
               <div className={styles.calcLiveBox}>
                 <span className={styles.calcLiveLabel}>
                   Расчётный 1RM (одноповторный максимум):

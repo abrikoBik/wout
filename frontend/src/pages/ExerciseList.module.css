@@ -123,3 +123,51 @@
 .exerciseItemActive .exerciseIcon {
   transform: scale(1.2);
 }
+
+/* ── Mobile Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .page {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    width: 100%;
+    overflow-y: auto;
+    padding-top: 96px;
+  }
+
+  .anatomySide {
+    width: 100%;
+    height: 220px;
+  }
+
+  .listSide {
+    width: 100%;
+    height: auto;
+    padding: 16px 0 40px 12px;
+    overflow: visible;
+  }
+
+  .listWrapper {
+    padding: 12px 0;
+  }
+
+  .exerciseItem {
+    width: 94%;
+    padding: 14px 18px;
+    gap: 14px;
+  }
+
+  .exerciseItemActive {
+    width: 100%;
+    padding: 16px 20px;
+  }
+
+  .exerciseName {
+    font-size: 16px;
+    white-space: normal;
+  }
+
+  .exerciseItemActive .exerciseName {
+    font-size: 19px;
+  }
+}

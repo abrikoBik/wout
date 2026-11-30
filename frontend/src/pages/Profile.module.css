@@ -56,6 +56,25 @@
   gap: 10px;
 }
 
+.logoutBtn {
+  background: transparent;
+  border: 1.5px solid rgba(239, 68, 68, 0.55);
+  border-radius: 4px;
+  color: #fca5a5;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.logoutBtn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
 /* ── Profile Switcher Pills Bar ────────────────────────── */
 .switcherBar {
   display: flex;
@@ -200,6 +219,24 @@
 
 .avatarChangeBtn:hover {
   border-color: #dcebcc;
+  color: #ffffff;
+}
+
+.avatarResetBtn {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 3px;
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.avatarResetBtn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #ef4444;
   color: #ffffff;
 }
 
@@ -1382,11 +1419,71 @@
   }
 }
 
+.avatarUploadTrigger {
+  cursor: pointer;
+  border-radius: 50%;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.avatarUploadTrigger:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 22px rgba(84, 240, 11, 0.45);
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+.modalAvatarRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  background: rgba(20, 28, 14, 0.6);
+  border: 1px solid rgba(100, 125, 80, 0.35);
+  border-radius: 4px;
+}
+
+.modalAvatarActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.uploadPhotoBtn {
+  background: rgba(40, 55, 30, 0.7);
+  border: 1px solid rgba(120, 150, 90, 0.6);
+  border-radius: 3px;
+  color: #dcebcc;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.uploadPhotoBtn:hover {
+  background: #dcebcc;
+  color: #040900;
+}
+
+.removePhotoBtn {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  border-radius: 3px;
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
 /* ── Responsive media queries ──────────────────────────── */
 @media (max-width: 860px) {
   .heroCard {
     flex-direction: column;
     text-align: center;
+    padding: 18px 16px;
   }
 
   .nameRow {
@@ -1402,8 +1499,7 @@
     width: 100%;
   }
 
-  .editProfileBtn,
-  .allProfilesBtn {
+  .editProfileBtn {
     flex: 1;
   }
 
@@ -1422,26 +1518,83 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .page {
-    padding: 60px 14px 60px;
+    padding: 104px 14px 64px;
   }
 
+  .headerRow {
+    align-items: center;
+  }
+
+  .tabsRow {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .tabsRow::-webkit-scrollbar {
+    display: none;
+  }
+
+  .navTab {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .card {
+    padding: 16px 14px;
+  }
+
+  .cardHeaderRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .measurementsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recordsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .historyTableWrapper {
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 600px) {
   .pageTitle {
     font-size: 24px;
   }
 
-  .statsCard {
-    flex-wrap: wrap;
-    gap: 12px;
+  .athleteName {
+    font-size: 21px;
   }
 
-  .statColumn {
-    flex: 1 1 40%;
+  .statsCard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    padding: 14px;
   }
 
   .statDivider {
     display: none;
+  }
+
+  .statColumn {
+    flex: unset;
+  }
+
+  .bmiCard {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
   }
 
   .tabsRow {
@@ -1449,7 +1602,14 @@
   }
 
   .navTab {
-    padding: 10px 8px;
+    padding: 10px 10px;
     font-size: 12px;
+  }
+
+  .toastNotice {
+    left: 14px;
+    right: 14px;
+    bottom: 16px;
+    text-align: center;
   }
 }

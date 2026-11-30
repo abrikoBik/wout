@@ -694,3 +694,41 @@
   background: #44cc08;
   box-shadow: 0 0 20px rgba(84, 240, 11, 0.45);
 }
+
+/* ── Mobile Responsive ────────────────────────────────── */
+@media (max-width: 768px) {
+  .page {
+    padding: 104px 14px 64px;
+  }
+
+  .planTitle {
+    font-size: 22px;
+  }
+
+  .daysCount {
+    font-size: 14px;
+  }
+
+  .statsCard {
+    padding: 12px 6px;
+  }
+
+  .statLabel {
+    font-size: 11.5px;
+  }
+
+  .statValue {
+    font-size: 16px;
+  }
+
+  .bottomActions {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .resetPlanBtn,
+  .savePlanBtn {
+    font-size: 15px;
+    padding: 13px;
+  }
+}

@@ -1,0 +1,525 @@
+.page {
+  min-height: 100vh;
+  background: #040900;
+  color: #ffffff;
+  padding: 78px 36px 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── Controls & Filters Bar ───────────────────────────── */
+.controlsBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.categoriesRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filterPill {
+  background: rgba(18, 26, 12, 0.7);
+  border: 1px solid rgba(100, 125, 80, 0.45);
+  border-radius: 3px;
+  color: #8fa57f;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+  transition: all 0.16s ease;
+}
+
+.filterPill:hover {
+  border-color: #dcebcc;
+  color: #dcebcc;
+}
+
+.filterPillActive {
+  background: #dcebcc;
+  border-color: #dcebcc;
+  color: #040900;
+  font-weight: 900;
+}
+
+.rightControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.difficultyGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(18, 26, 12, 0.7);
+  border: 1px solid rgba(100, 125, 80, 0.35);
+  border-radius: 3px;
+  padding: 3px;
+}
+
+.diffBtn {
+  background: transparent;
+  border: none;
+  border-radius: 2px;
+  color: #8fa57f;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 8px;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+  transition: all 0.15s ease;
+}
+
+.diffBtn:hover {
+  color: #dcebcc;
+}
+
+.diffBtnActive {
+  background: #dcebcc;
+  color: #040900;
+}
+
+.searchInput {
+  background: rgba(18, 26, 12, 0.8);
+  border: 1px solid rgba(100, 125, 80, 0.5);
+  border-radius: 3px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  width: 190px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.searchInput::placeholder {
+  color: #6f8461;
+}
+
+.searchInput:focus {
+  border-color: #dcebcc;
+}
+
+.addRecipeBtn {
+  background: #54f00b;
+  border: none;
+  border-radius: 3px;
+  color: #040900;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 7px 14px;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: all 0.18s ease;
+}
+
+.addRecipeBtn:hover {
+  background: #44cc08;
+  box-shadow: 0 0 14px rgba(84, 240, 11, 0.4);
+}
+
+/* ── 3-Column Recipe Card Grid (Screenshot 2) ─────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px 22px;
+  width: 100%;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background: #040900;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease;
+  outline: none;
+}
+
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 28px rgba(220, 235, 204, 0.14);
+}
+
+.imageWrap {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #10170c;
+}
+
+.cardImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.card:hover .cardImage {
+  transform: scale(1.04);
+}
+
+/* KBZHU Strip — exact color coding matching mockup & Calories page */
+.kbzhuBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #040900;
+  padding: 6px 10px;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.kbzhuLabel {
+  color: #ffffff;
+}
+
+.kbzhuCalories {
+  color: #ffffff;
+}
+
+.kbzhuProteins {
+  color: #ff4d4d;
+}
+
+.kbzhuFats {
+  color: #eab308;
+}
+
+.kbzhuCarbs {
+  color: #38bdf8;
+}
+
+/* Mint Title Bar — exact Screenshot 2 bottom block */
+.titleBar {
+  background: #dcebcc;
+  padding: 10px 12px 12px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.cardTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 21px;
+  font-weight: 900;
+  color: #040900;
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Empty State ──────────────────────────────────────── */
+.emptyState {
+  padding: 64px 24px;
+  text-align: center;
+  border: 1px dashed rgba(120, 150, 90, 0.4);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.emptyText {
+  margin: 0;
+  color: #a2b892;
+  font-size: 15px;
+}
+
+.resetFiltersBtn {
+  background: #dcebcc;
+  color: #040900;
+  border: none;
+  border-radius: 3px;
+  padding: 8px 16px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* ── Modal Dialog ─────────────────────────────────────── */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.modalCard {
+  background: #091104;
+  border: 1.5px solid rgba(120, 150, 90, 0.55);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modalTitle {
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  margin: 0;
+}
+
+.modalCloseBtn {
+  background: transparent;
+  border: none;
+  color: #a2b892;
+  font-size: 20px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.modalCloseBtn:hover {
+  color: #ffffff;
+}
+
+.recipeForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.formLabel {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #c5d8a4;
+}
+
+.labelCalories {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #7fff00;
+}
+
+.labelProteins {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ff4d4d;
+}
+
+.labelFats {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f59e0b;
+}
+
+.labelCarbs {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.formRow2Grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.formRow3Grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.formRow4Grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.formInput,
+.formTextarea {
+  width: 100%;
+  min-width: 0;
+  background: rgba(20, 28, 14, 0.9);
+  border: 1px solid #4a5c3d;
+  border-radius: 3px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  padding: 8px 10px;
+  outline: none;
+}
+
+.formTextarea {
+  resize: vertical;
+}
+
+.formInput:focus,
+.formTextarea:focus {
+  border-color: #7fff00;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cancelBtn {
+  background: transparent;
+  border: 1px solid #4a5c3d;
+  border-radius: 3px;
+  color: #c5d8a4;
+  padding: 9px 16px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cancelBtn:hover {
+  border-color: #dcebcc;
+  color: #ffffff;
+}
+
+.submitBtn {
+  background: #54f00b;
+  border: none;
+  border-radius: 3px;
+  color: #040900;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 9px 18px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.submitBtn:hover {
+  background: #44cc08;
+}
+
+/* ── Responsive Breakpoints ───────────────────────────── */
+@media (max-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding: 104px 16px 60px;
+  }
+
+  .controlsBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .categoriesRow {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .categoriesRow::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filterPill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .rightControls {
+    width: 100%;
+  }
+
+  .difficultyGroup {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .diffBtn {
+    flex: 1;
+    text-align: center;
+  }
+
+  .searchInput {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .formRow2Grid,
+  .formRow3Grid,
+  .formRow4Grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kbzhuBar {
+    font-size: 11.5px;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .cardTitle {
+    font-size: 18px;
+    white-space: normal;
+  }
+}

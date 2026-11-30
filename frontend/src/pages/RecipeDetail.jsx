@@ -1,0 +1,371 @@
+import { useState, useMemo } from 'react'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import UserAvatar from '../components/ui/UserAvatar'
+import {
+  DIFFICULTY_LEVELS,
+  getRecipeById,
+  loadCommentsForRecipe,
+  saveUserCommentForRecipe,
+  deleteUserCommentForRecipe,
+} from '../data/recipes'
+import styles from './RecipeDetail.module.css'
+
+function RecipeDetail() {
+  const { recipeId } = useParams()
+  return <RecipeDetailContent key={recipeId} recipeId={recipeId} />
+}
+
+function RecipeDetailContent({ recipeId }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { isAuthenticated, profile } = useAuth()
+
+  const recipe = useMemo(() => getRecipeById(recipeId), [recipeId])
+
+  const [checkedIngredients, setCheckedIngredients] = useState({})
+  const [completedSteps, setCompletedSteps] = useState({})
+
+  // Comments state (persisted per recipeId in localStorage)
+  const [comments, setComments] = useState(() => loadCommentsForRecipe(recipeId))
+  const [commentText, setCommentText] = useState('')
+  const [commentRating, setCommentRating] = useState(5)
+
+  // Compute displayed rating dynamically when user comments exist
+  const displayedRating = useMemo(() => {
+    if (!recipe) return 0
+    const userRatings = comments.filter((c) => !c.isSeed && typeof c.rating === 'number')
+    if (userRatings.length === 0) return recipe.rating
+    // Blend base rating (weight 10) with user ratings
+    const sumUser = userRatings.reduce((acc, c) => acc + c.rating, 0)
+    return (recipe.rating * 10 + sumUser) / (10 + userRatings.length)
+  }, [recipe, comments])
+
+  if (!recipe) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.notFound}>
+          <h2>Рецепт не найден</h2>
+          <button
+            type="button"
+            className={styles.backBtn}
+            onClick={() => navigate('/recipes')}
+          >
+            ← Все рецепты
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const diff = DIFFICULTY_LEVELS[recipe.difficulty] || DIFFICULTY_LEVELS[1]
+
+  const toggleIngredient = (idx) => {
+    setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
+  }
+
+  const toggleStep = (idx) => {
+    setCompletedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
+  }
+
+  const handleAddComment = (e) => {
+    e.preventDefault()
+    if (!isAuthenticated || !profile) return
+    const trimmed = commentText.trim()
+    if (!trimmed) return
+
+    const newComment = {
+      id: `c_${Date.now()}`,
+      authorName: profile.name,
+      username: profile.username,
+      avatarUrl: profile.avatarUrl || null,
+      rating: commentRating,
+      text: trimmed,
+      createdAt: new Date().toLocaleDateString('ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+      isSeed: false,
+    }
+
+    saveUserCommentForRecipe(recipeId, newComment)
+    setComments((prev) => [newComment, ...prev])
+    setCommentText('')
+    setCommentRating(5)
+  }
+
+  const handleDeleteComment = (commentId) => {
+    deleteUserCommentForRecipe(recipeId, commentId)
+    setComments((prev) => prev.filter((c) => c.id !== commentId))
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.container}>
+        {/* Back navigation */}
+        <button
+          type="button"
+          className={styles.backLink}
+          onClick={() => navigate('/recipes')}
+        >
+          ← К рецептам
+        </button>
+
+        {/* ── Title & Rating Badge (Screenshot 1) ──────────── */}
+        <div className={styles.titleRow}>
+          <h1 className={styles.recipeTitle}>{recipe.title}</h1>
+          <div className={styles.ratingBadge} title="Рейтинг рецепта">
+            <span className={styles.ratingValue}>
+              {displayedRating.toFixed(2)}
+            </span>
+            <svg
+              className={styles.ratingStar}
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M12 2.2l2.92 6.26 6.88.85-5.08 4.77 1.32 6.82L12 17.52 5.96 20.9l1.32-6.82L2.2 9.31l6.88-.85L12 2.2z" />
+            </svg>
+          </div>
+        </div>
+
+        {/* ── Hero Bordered Card: Image + Author/Difficulty/Description ── */}
+        <section className={styles.heroCard}>
+          <div className={styles.heroImageWrap}>
+            <img
+              src={recipe.image}
+              alt={recipe.title}
+              className={styles.heroImage}
+            />
+          </div>
+
+          <div className={styles.heroInfo}>
+            <div className={styles.metaHeader}>
+              <div className={styles.authorGroup}>
+                <UserAvatar
+                  name={recipe.author}
+                  username={recipe.author}
+                  size={24}
+                  variant="mint"
+                />
+                <span className={styles.authorName}>{recipe.author}</span>
+
+                <div className={styles.difficultyBadge}>
+                  <span className={styles.dotsRow} aria-hidden="true">
+                    {[1, 2, 3].map((dot) => (
+                      <span
+                        key={dot}
+                        className={`${styles.dot} ${
+                          dot <= diff.dots ? styles.dotActive : styles.dotInactive
+                        }`}
+                      />
+                    ))}
+                  </span>
+                  <span className={styles.difficultyLabel}>{diff.label}</span>
+                </div>
+              </div>
+
+              <span className={styles.prepTime}>{recipe.prepTime}</span>
+            </div>
+
+            <p className={styles.description}>{recipe.description}</p>
+
+            {/* Compact KBZHU footer inside hero box */}
+            <div className={styles.heroKbzhuRow}>
+              <span className={styles.kbzhuTag}>КБЖУ</span>
+              <span className={styles.kbzhuCal}>
+                {recipe.kbzhu.calories} ккал
+              </span>
+              <span className={styles.kbzhuP}>Б {recipe.kbzhu.proteins} г</span>
+              <span className={styles.kbzhuF}>Ж {recipe.kbzhu.fats} г</span>
+              <span className={styles.kbzhuC}>У {recipe.kbzhu.carbs} г</span>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Two-Column Bottom Section: Ингредиенты | Шаги ── */}
+        <section className={styles.detailsGrid}>
+          <div className={styles.ingredientsCol}>
+            <h2 className={styles.sectionTitle}>Ингредиенты</h2>
+            <ul className={styles.ingredientsList}>
+              {recipe.ingredients.map((item, idx) => {
+                const isChecked = Boolean(checkedIngredients[idx])
+                return (
+                  <li
+                    key={idx}
+                    className={`${styles.ingredientItem} ${
+                      isChecked ? styles.itemChecked : ''
+                    }`}
+                    onClick={() => toggleIngredient(idx)}
+                    title="Нажмите, чтобы отметить"
+                  >
+                    {item}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+
+          <div className={styles.stepsCol}>
+            <h2 className={styles.sectionTitle}>Шаги</h2>
+            <ol className={styles.stepsList}>
+              {recipe.steps.map((step, idx) => {
+                const isDone = Boolean(completedSteps[idx])
+                return (
+                  <li
+                    key={idx}
+                    className={`${styles.stepItem} ${
+                      isDone ? styles.itemChecked : ''
+                    }`}
+                    onClick={() => toggleStep(idx)}
+                    title="Нажмите, чтобы отметить шаг"
+                  >
+                    <span className={styles.stepNum}>{idx + 1}.</span>{' '}
+                    <span>{step}</span>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        </section>
+
+        {/* ── Comments Section ──────────────────────────────── */}
+        <section className={styles.commentsSection}>
+          <div className={styles.commentsHeader}>
+            <h2 className={styles.sectionTitle}>Комментарии</h2>
+            <span className={styles.commentsCountBadge}>{comments.length}</span>
+          </div>
+
+          {/* Comment composer or login prompt */}
+          {isAuthenticated && profile ? (
+            <form onSubmit={handleAddComment} className={styles.commentForm}>
+              <div className={styles.composerTopRow}>
+                <div className={styles.composerAuthor}>
+                  <UserAvatar
+                    src={profile.avatarUrl}
+                    name={profile.name}
+                    username={profile.username}
+                    size={28}
+                  />
+                  <span className={styles.composerName}>{profile.name}</span>
+                  <span className={styles.composerUsername}>
+                    @{profile.username}
+                  </span>
+                </div>
+
+                <div className={styles.starPicker}>
+                  <span className={styles.starPickerLabel}>Оценка:</span>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      className={`${styles.starBtn} ${
+                        star <= commentRating ? styles.starBtnActive : ''
+                      }`}
+                      onClick={() => setCommentRating(star)}
+                      aria-label={`Оценка ${star}`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <textarea
+                rows={3}
+                required
+                placeholder="Поделитесь впечатлениями от рецепта, заменами ингредиентов или советами по приготовлению..."
+                className={styles.commentTextarea}
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+              />
+
+              <div className={styles.composerActions}>
+                <button type="submit" className={styles.submitCommentBtn}>
+                  Отправить комментарий
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className={styles.authPromptBox}>
+              <p className={styles.authPromptText}>
+                Войдите в свой аккаунт WOUT, чтобы оставлять комментарии и оценивать рецепты.
+              </p>
+              <button
+                type="button"
+                className={styles.authPromptBtn}
+                onClick={() =>
+                  navigate('/auth', { state: { from: location.pathname } })
+                }
+              >
+                Войти / Регистрация
+              </button>
+            </div>
+          )}
+
+          {/* Comments list */}
+          {comments.length === 0 ? (
+            <div className={styles.noComments}>
+              Пока нет комментариев. Станьте первым, кто поделится отзывом!
+            </div>
+          ) : (
+            <div className={styles.commentsList}>
+              {comments.map((comment) => {
+                const isOwn =
+                  !comment.isSeed &&
+                  isAuthenticated &&
+                  profile?.username === comment.username
+
+                return (
+                  <article key={comment.id} className={styles.commentCard}>
+                    <div className={styles.commentMetaRow}>
+                      <div className={styles.commentAuthorGroup}>
+                        <UserAvatar
+                          src={comment.avatarUrl}
+                          name={comment.authorName}
+                          username={comment.username}
+                          size={28}
+                        />
+                        <span className={styles.commentAuthorName}>
+                          {comment.authorName}
+                        </span>
+                        <span className={styles.commentUsername}>
+                          @{comment.username}
+                        </span>
+                      </div>
+
+                      <div className={styles.commentRightMeta}>
+                        {comment.rating && (
+                          <span className={styles.commentRatingBadge}>
+                            {comment.rating} ★
+                          </span>
+                        )}
+                        <span className={styles.commentDate}>
+                          {comment.createdAt}
+                        </span>
+                        {isOwn && (
+                          <button
+                            type="button"
+                            className={styles.deleteCommentBtn}
+                            onClick={() => handleDeleteComment(comment.id)}
+                            title="Удалить комментарий"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className={styles.commentText}>{comment.text}</p>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+export default RecipeDetail
