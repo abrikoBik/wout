@@ -27,46 +27,45 @@ const PRESET_FOODS = [
   { name: 'Банан', proteins: 1.5, fats: 0.2, carbs: 21.8, calories: 96 },
 ]
 
-const INITIAL_DAYS_STORE = {
-  // Workout days start marked (RED), with 0 food items (fallback when signed out):
-  '2026-10-20': {
-    isWorkout: true,
-    meals: { breakfast: [], lunch: [], dinner: [], other: [] },
-  },
-  '2026-10-22': {
-    isWorkout: true,
-    meals: { breakfast: [], lunch: [], dinner: [], other: [] },
-  },
-}
-
 function toISODate(year, monthIdx, day) {
   return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-// 4 standard Monday-to-Sunday weeks for October 2026
-// Week 3 is: 19..25 -> "ОКТЯБРЬ 3\4"
-const OCTOBER_2026_WEEKS = [
-  { weekNum: 1, totalWeeks: 4, days: [5, 6, 7, 8, 9, 10, 11] },
-  { weekNum: 2, totalWeeks: 4, days: [12, 13, 14, 15, 16, 17, 18] },
-  { weekNum: 3, totalWeeks: 4, days: [19, 20, 21, 22, 23, 24, 25] },
-  { weekNum: 4, totalWeeks: 4, days: [26, 27, 28, 29, 30, 31, 1] },
-]
+function toISODateFromDate(d) {
+  return toISODate(d.getFullYear(), d.getMonth(), d.getDate())
+}
 
+function parseISODateLocal(iso) {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+// Builds real Monday-to-Sunday calendar weeks covering the requested month.
 function getWeeksForMonth(year, monthIdx) {
-  if (year === 2026 && monthIdx === 9) {
-    return OCTOBER_2026_WEEKS
-  }
-  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate()
+  const firstOfMonth = new Date(year, monthIdx, 1)
+  const lastOfMonth = new Date(year, monthIdx + 1, 0)
+  const startMondayOffset = (firstOfMonth.getDay() + 6) % 7 // 0 = Mon .. 6 = Sun
+  const cursor = new Date(year, monthIdx, 1 - startMondayOffset)
+
   const weeks = []
-  let day = 1
-  while (day <= daysInMonth) {
-    const weekDays = []
+  while (cursor <= lastOfMonth) {
+    const days = []
     for (let i = 0; i < 7; i++) {
-      weekDays.push(day <= daysInMonth ? day : (day - daysInMonth))
-      day++
+      const y = cursor.getFullYear()
+      const m = cursor.getMonth()
+      const d = cursor.getDate()
+      days.push({
+        year: y,
+        monthIdx: m,
+        dayNum: d,
+        iso: toISODate(y, m, d),
+        isCurrentMonth: m === monthIdx,
+      })
+      cursor.setDate(cursor.getDate() + 1)
     }
-    weeks.push(weekDays)
+    weeks.push(days)
   }
+
   return weeks.map((days, idx) => ({
     weekNum: idx + 1,
     totalWeeks: weeks.length,
@@ -76,14 +75,24 @@ function getWeeksForMonth(year, monthIdx) {
 
 function Calories() {
   const { isAuthenticated } = useAuth()
-  const [currentYear, setCurrentYear] = useState(2026)
-  const [currentMonthIdx, setCurrentMonthIdx] = useState(9) // 9 = October
-  const [currentWeekIdx, setCurrentWeekIdx] = useState(2) // Index 2 = Week 3 ("3\4")
-  const [selectedDay, setSelectedDay] = useState(22)
+  const [initialToday] = useState(() => {
+    const now = new Date()
+    now.setHours(0, 0, 0, 0)
+    return now
+  })
+  const [currentYear, setCurrentYear] = useState(() => initialToday.getFullYear())
+  const [currentMonthIdx, setCurrentMonthIdx] = useState(() => initialToday.getMonth())
+  const [selectedDateISO, setSelectedDateISO] = useState(() => toISODateFromDate(initialToday))
+  const [currentWeekIdx, setCurrentWeekIdx] = useState(() => {
+    const weeks = getWeeksForMonth(initialToday.getFullYear(), initialToday.getMonth())
+    const todayISO = toISODateFromDate(initialToday)
+    const idx = weeks.findIndex((w) => w.days.some((d) => d.iso === todayISO))
+    return idx >= 0 ? idx : 0
+  })
   const [calendarView, setCalendarView] = useState('week') // 'week' | 'month'
 
   // Per-day data storage: { [YYYY-MM-DD]: { isWorkout, meals: { breakfast: [], lunch: [], dinner: [], other: [] } } }
-  const [daysData, setDaysData] = useState(INITIAL_DAYS_STORE)
+  const [daysData, setDaysData] = useState({})
   const [presets, setPresets] = useState(PRESET_FOODS)
 
   // Daily goals / limits (user editable)
@@ -95,10 +104,17 @@ function Calories() {
   if (prevAuth !== isAuthenticated) {
     setPrevAuth(isAuthenticated)
     if (!isAuthenticated) {
-      setDaysData(INITIAL_DAYS_STORE)
+      setDaysData({})
       setGoals(DEFAULT_GOALS)
     }
   }
+
+  // Weeks for current month
+  const monthWeeks = useMemo(
+    () => getWeeksForMonth(currentYear, currentMonthIdx),
+    [currentYear, currentMonthIdx]
+  )
+  const currentWeek = monthWeeks[currentWeekIdx] || monthWeeks[0]
 
   useEffect(() => {
     let cancelled = false
@@ -121,9 +137,12 @@ function Calories() {
     }
 
     let cancelled = false
-    const lastDayNum = new Date(currentYear, currentMonthIdx + 1, 0).getDate()
-    const fromISO = toISODate(currentYear, currentMonthIdx, 1)
-    const toISO = toISODate(currentYear, currentMonthIdx, lastDayNum)
+    const firstWeek = monthWeeks[0]
+    const lastWeek = monthWeeks[monthWeeks.length - 1]
+    const fromISO = firstWeek?.days?.[0]?.iso || toISODate(currentYear, currentMonthIdx, 1)
+    const toISO =
+      lastWeek?.days?.[6]?.iso ||
+      toISODate(currentYear, currentMonthIdx, new Date(currentYear, currentMonthIdx + 1, 0).getDate())
 
     Promise.all([
       nutritionApi.getGoals().catch(() => null),
@@ -132,23 +151,21 @@ function Calories() {
       if (cancelled) return
       if (serverGoals) setGoals(serverGoals)
       if (Array.isArray(serverDays)) {
-        setDaysData((prev) => {
-          const next = { ...prev }
-          for (const d of serverDays) {
-            next[d.date] = {
-              isWorkout: Boolean(d.isWorkout),
-              meals: d.meals || { breakfast: [], lunch: [], dinner: [], other: [] },
-            }
+        const next = {}
+        for (const d of serverDays) {
+          next[d.date] = {
+            isWorkout: Boolean(d.isWorkout),
+            meals: d.meals || { breakfast: [], lunch: [], dinner: [], other: [] },
           }
-          return next
-        })
+        }
+        setDaysData(next)
       }
     })
 
     return () => {
       cancelled = true
     }
-  }, [isAuthenticated, currentYear, currentMonthIdx])
+  }, [isAuthenticated, currentYear, currentMonthIdx, monthWeeks])
 
   // Meal accordion open state
   const [expandedMeals, setExpandedMeals] = useState({
@@ -166,15 +183,9 @@ function Calories() {
   const [foodCarbs, setFoodCarbs] = useState('')
   const [foodCalories, setFoodCalories] = useState('')
 
-  // Weeks for current month
-  const monthWeeks = useMemo(
-    () => getWeeksForMonth(currentYear, currentMonthIdx),
-    [currentYear, currentMonthIdx]
-  )
-  const currentWeek = monthWeeks[currentWeekIdx] || monthWeeks[0]
-
   // Date key for current selection
-  const selectedDayKey = toISODate(currentYear, currentMonthIdx, selectedDay)
+  const selectedDayKey = selectedDateISO
+  const selectedDateObj = useMemo(() => parseISODateLocal(selectedDateISO), [selectedDateISO])
 
   // Retrieve current day data (strictly 0 if empty!)
   const currentDayData = useMemo(() => {
@@ -274,14 +285,13 @@ function Calories() {
   }
 
   // Toggle workout status for the selected day
-  const toggleWorkoutDay = async (dayNum) => {
-    const key = toISODate(currentYear, currentMonthIdx, dayNum)
+  const toggleWorkoutDay = async (isoDate) => {
     if (isAuthenticated) {
       try {
-        const updated = await nutritionApi.toggleWorkoutDay(key)
+        const updated = await nutritionApi.toggleWorkoutDay(isoDate)
         setDaysData((prev) => ({
           ...prev,
-          [key]: {
+          [isoDate]: {
             isWorkout: Boolean(updated.isWorkout),
             meals: updated.meals || { breakfast: [], lunch: [], dinner: [], other: [] },
           },
@@ -293,13 +303,13 @@ function Calories() {
     }
 
     setDaysData((prev) => {
-      const existing = prev[key] || {
+      const existing = prev[isoDate] || {
         isWorkout: false,
         meals: { breakfast: [], lunch: [], dinner: [], other: [] },
       }
       return {
         ...prev,
-        [key]: {
+        [isoDate]: {
           ...existing,
           isWorkout: !existing.isWorkout,
         },
@@ -438,8 +448,9 @@ function Calories() {
         const newWeekIdx = currentWeekIdx - 1
         setCurrentWeekIdx(newWeekIdx)
         const week = monthWeeks[newWeekIdx]
-        if (week && !week.days.includes(selectedDay)) {
-          setSelectedDay(week.days[0])
+        if (week && !week.days.some((d) => d.iso === selectedDateISO)) {
+          const fallback = week.days.find((d) => d.isCurrentMonth) || week.days[0]
+          setSelectedDateISO(fallback.iso)
         }
       } else {
         // Wrap to previous month
@@ -449,7 +460,9 @@ function Calories() {
         setCurrentYear(prevYear)
         setCurrentMonthIdx(prevMonth)
         setCurrentWeekIdx(prevWeeks.length - 1)
-        setSelectedDay(prevWeeks[prevWeeks.length - 1].days[0])
+        const lastWeekDays = prevWeeks[prevWeeks.length - 1].days
+        const fallback = lastWeekDays.find((d) => d.isCurrentMonth) || lastWeekDays[0]
+        setSelectedDateISO(fallback.iso)
       }
     } else {
       // Month navigation
@@ -468,8 +481,9 @@ function Calories() {
         const newWeekIdx = currentWeekIdx + 1
         setCurrentWeekIdx(newWeekIdx)
         const week = monthWeeks[newWeekIdx]
-        if (week && !week.days.includes(selectedDay)) {
-          setSelectedDay(week.days[0])
+        if (week && !week.days.some((d) => d.iso === selectedDateISO)) {
+          const fallback = week.days.find((d) => d.isCurrentMonth) || week.days[0]
+          setSelectedDateISO(fallback.iso)
         }
       } else {
         // Wrap to next month
@@ -479,7 +493,9 @@ function Calories() {
         setCurrentYear(nextYear)
         setCurrentMonthIdx(nextMonth)
         setCurrentWeekIdx(0)
-        setSelectedDay(nextWeeks[0].days[0])
+        const firstWeekDays = nextWeeks[0].days
+        const fallback = firstWeekDays.find((d) => d.isCurrentMonth) || firstWeekDays[0]
+        setSelectedDateISO(fallback.iso)
       }
     } else {
       // Month navigation
@@ -492,30 +508,25 @@ function Calories() {
     }
   }
 
-  // Reference date for "today" in planner: 22 October 2026
-  const TODAY_DATE = useMemo(() => {
-    const d = new Date(2026, 9, 22)
-    d.setHours(0, 0, 0, 0)
-    return d
-  }, [])
+  // Real current date for "today"
+  const TODAY_DATE = initialToday
 
   // Day badge status:
   // 1. Workout day -> RED ('workout')
-  // 2. Past day (уже прошедший день: date < today) -> GREEN ('success')
-  // 3. Future day (date >= today) -> NEUTRAL ('neutral')
-  const getDayStatus = (dayNum) => {
-    const key = toISODate(currentYear, currentMonthIdx, dayNum)
-    const d = daysData[key]
+  // 2. Past day (date < today) -> GREEN ('success')
+  // 3. Today & future days (date >= today) -> NEUTRAL ('neutral')
+  const getDayStatus = (iso) => {
+    const d = daysData[iso]
     if (d?.isWorkout) return 'workout' // RED
 
-    const cellDate = new Date(currentYear, currentMonthIdx, dayNum)
+    const cellDate = parseISODateLocal(iso)
     cellDate.setHours(0, 0, 0, 0)
 
     if (cellDate < TODAY_DATE) {
       return 'success' // GREEN: уже прошедший день
     }
 
-    return 'neutral' // Будущий день (оливковая рамка)
+    return 'neutral' // Сегодня и будущие дни
   }
 
   // Month grid cells
@@ -527,10 +538,12 @@ function Calories() {
     monthCalendarCells.push({ empty: true, key: `pad-${i}` })
   }
   for (let d = 1; d <= daysInMonth; d++) {
+    const iso = toISODate(currentYear, currentMonthIdx, d)
     monthCalendarCells.push({
       dayNum: d,
-      status: getDayStatus(d),
-      key: `day-${d}`,
+      iso,
+      status: getDayStatus(iso),
+      key: `day-${iso}`,
     })
   }
 
@@ -562,8 +575,10 @@ function Calories() {
                 if (calendarView === 'week') {
                   setCalendarView('month')
                 } else {
-                  // Switch to week view: find which week contains selectedDay
-                  const matchingIdx = monthWeeks.findIndex((w) => w.days.includes(selectedDay))
+                  // Switch to week view: find which week contains selectedDateISO
+                  const matchingIdx = monthWeeks.findIndex((w) =>
+                    w.days.some((d) => d.iso === selectedDateISO)
+                  )
                   if (matchingIdx !== -1) {
                     setCurrentWeekIdx(matchingIdx)
                   }
@@ -586,24 +601,24 @@ function Calories() {
           </button>
         </div>
 
-        {/* ── VIEW 1: Week Strip (e.g. ОКТЯБРЬ 3\4) ─────────────── */}
+        {/* ── VIEW 1: Week Strip ───────────────────────────────── */}
         {calendarView === 'week' && (
           <div className={styles.daysStrip}>
-            {currentWeek.days.map((dNum, idx) => {
-              const isSelected = dNum === selectedDay
-              const status = getDayStatus(dNum)
+            {currentWeek.days.map((dayObj, idx) => {
+              const isSelected = dayObj.iso === selectedDateISO
+              const status = getDayStatus(dayObj.iso)
               let badgeStyle = styles.badgeNeutral
               if (status === 'workout') badgeStyle = styles.badgeWorkout // RED
               if (status === 'success') badgeStyle = styles.badgeSuccess // GREEN (прошедший день)
 
               return (
                 <div
-                  key={`${dNum}-${idx}`}
+                  key={dayObj.iso}
                   className={`${styles.dayCol} ${isSelected ? styles.dayColSelected : ''}`}
-                  onClick={() => setSelectedDay(dNum)}
+                  onClick={() => setSelectedDateISO(dayObj.iso)}
                 >
                   <div className={`${styles.dayBadge} ${badgeStyle}`}>
-                    {dNum}
+                    {dayObj.dayNum}
                   </div>
                   <span className={styles.dayName}>{WEEKDAY_NAMES[idx]}</span>
                 </div>
@@ -629,7 +644,7 @@ function Calories() {
                   return <div key={cell.key} className={styles.monthEmptyCell} />
                 }
 
-                const isSelected = cell.dayNum === selectedDay
+                const isSelected = cell.iso === selectedDateISO
                 let badgeStyle = styles.badgeNeutral
                 if (cell.status === 'workout') badgeStyle = styles.badgeWorkout // RED
                 if (cell.status === 'success') badgeStyle = styles.badgeSuccess // GREEN (прошедший день)
@@ -638,7 +653,7 @@ function Calories() {
                   <div
                     key={cell.key}
                     className={`${styles.monthDayCell} ${isSelected ? styles.monthDayCellSelected : ''}`}
-                    onClick={() => setSelectedDay(cell.dayNum)}
+                    onClick={() => setSelectedDateISO(cell.iso)}
                   >
                     <div className={`${styles.monthDayBadge} ${badgeStyle}`}>
                       <span>{cell.dayNum}</span>
@@ -654,14 +669,14 @@ function Calories() {
         <div className={styles.dayControlBar}>
           <div className={styles.selectedDayInfo}>
             <span className={styles.selectedDayText}>
-              ДЕНЬ: <strong>{selectedDay} {MONTH_NAMES[currentMonthIdx]}</strong>
+              ДЕНЬ: <strong>{selectedDateObj.getDate()} {MONTH_NAMES[selectedDateObj.getMonth()]}</strong>
             </span>
           </div>
 
           <button
             type="button"
             className={`${styles.workoutToggleBtn} ${currentDayData.isWorkout ? styles.workoutToggleBtnActive : ''}`}
-            onClick={() => toggleWorkoutDay(selectedDay)}
+            onClick={() => toggleWorkoutDay(selectedDateISO)}
             title="Отметить этот день как тренировочный"
           >
             {currentDayData.isWorkout ? 'ТРЕНИРОВОЧНЫЙ ДЕНЬ' : 'ОТМЕТИТЬ ТРЕНИРОВКУ'}
