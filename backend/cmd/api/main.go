@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/wout/backend/internal/config"
 	"github.com/wout/backend/internal/database"

@@ -151,6 +151,15 @@ func (h *ProfileHandler) ToggleActivity(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "date path parameter is required (YYYY-MM-DD)")
 		return
 	}
+	future, err := isFutureDate(dateStr)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid date format (YYYY-MM-DD)")
+		return
+	}
+	if future {
+		writeError(w, http.StatusBadRequest, "cannot mark workout for a future date")
+		return
+	}
 	logItem, err := h.users.ToggleActivity(r.Context(), claims.UserID, dateStr)
 	if err != nil {
 		handleRepoError(w, err)

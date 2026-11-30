@@ -274,8 +274,13 @@ function Calories() {
     setExpandedMeals((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
-  // Toggle workout status for the selected day
+  // Toggle workout status for the selected day (past & today only)
   const toggleWorkoutDay = async (isoDate) => {
+    const targetDate = parseISODateLocal(isoDate)
+    targetDate.setHours(0, 0, 0, 0)
+    if (targetDate > initialToday) {
+      return
+    }
     if (isAuthenticated) {
       try {
         const updated = await nutritionApi.toggleWorkoutDay(isoDate)
@@ -500,6 +505,7 @@ function Calories() {
 
   // Real current date for "today"
   const TODAY_DATE = initialToday
+  const isSelectedFuture = selectedDateObj > TODAY_DATE
 
   // Day badge status:
   // 1. Workout day -> RED ('workout')
@@ -665,11 +671,20 @@ function Calories() {
 
           <button
             type="button"
-            className={`${styles.workoutToggleBtn} ${currentDayData.isWorkout ? styles.workoutToggleBtnActive : ''}`}
+            className={`${styles.workoutToggleBtn} ${currentDayData.isWorkout ? styles.workoutToggleBtnActive : ''} ${isSelectedFuture ? styles.workoutToggleBtnDisabled : ''}`}
+            disabled={isSelectedFuture}
             onClick={() => toggleWorkoutDay(selectedDateISO)}
-            title="Отметить этот день как тренировочный"
+            title={
+              isSelectedFuture
+                ? 'Нельзя отметить тренировку на ещё не наступивший день'
+                : 'Отметить этот день как тренировочный'
+            }
           >
-            {currentDayData.isWorkout ? 'ТРЕНИРОВОЧНЫЙ ДЕНЬ' : 'ОТМЕТИТЬ ТРЕНИРОВКУ'}
+            {isSelectedFuture
+              ? 'ДЕНЬ ЕЩЁ НЕ НАСТУПИЛ'
+              : currentDayData.isWorkout
+                ? 'ТРЕНИРОВОЧНЫЙ ДЕНЬ'
+                : 'ОТМЕТИТЬ ТРЕНИРОВКУ'}
           </button>
         </div>
 

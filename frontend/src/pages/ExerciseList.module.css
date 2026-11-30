@@ -83,7 +83,7 @@
   margin-right: 0;
 }
 
-.exerciseItem:hover {
+.exerciseItem:hover:not(.exerciseItemActive) {
   background: #587149;
 }
 
@@ -104,7 +104,8 @@
 }
 
 /* Active / Selected item — stretches 100% across to the left, flush to right */
-.exerciseItemActive {
+.exerciseItemActive,
+.exerciseItemActive:hover {
   background: #dcebcc;
   padding: 22px 48px;
   width: 100%; /* Full length from anatomy boundary all the way to right screen edge */

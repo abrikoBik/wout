@@ -16,6 +16,7 @@ function PlanCreator() {
     setActiveDay,
     days,
     removeExercise,
+    reorderExercises,
     toggleExpandExercise,
     updateSetInExercise,
     addSetToExercise,
@@ -31,6 +32,22 @@ function PlanCreator() {
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [editingCardIdx, setEditingCardIdx] = useState(null)
+  const [dragIdx, setDragIdx] = useState(null)
+  const [dragOverIdx, setDragOverIdx] = useState(null)
+
+  const handleMoveExercise = (fromIdx, toIdx) => {
+    if (fromIdx === null || toIdx === null || fromIdx === toIdx) return
+    reorderExercises(activeDay, fromIdx, toIdx)
+    if (editingCardIdx !== null) {
+      if (editingCardIdx === fromIdx) {
+        setEditingCardIdx(toIdx)
+      } else if (fromIdx < editingCardIdx && toIdx >= editingCardIdx) {
+        setEditingCardIdx(editingCardIdx - 1)
+      } else if (fromIdx > editingCardIdx && toIdx <= editingCardIdx) {
+        setEditingCardIdx(editingCardIdx + 1)
+      }
+    }
+  }
 
   const currentDayData = days[activeDay] || { name: `День ${activeDay + 1}`, exercises: [] }
   const exercises = currentDayData.exercises || []
@@ -180,14 +197,65 @@ function PlanCreator() {
             const isEditing = editingCardIdx === exIdx
 
             return (
-              <div key={ex.id || exIdx} className={styles.exerciseCard}>
+              <div
+                key={ex.id || exIdx}
+                className={`${styles.exerciseCard} ${dragIdx === exIdx ? styles.exerciseCardDragging : ''} ${dragOverIdx === exIdx && dragIdx !== exIdx ? styles.exerciseCardDragOver : ''}`}
+                draggable={!isEditing && exercises.length > 1}
+                onDragStart={(e) => {
+                  setDragIdx(exIdx)
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', String(exIdx))
+                }}
+                onDragOver={(e) => {
+                  if (dragIdx === null) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                  if (dragOverIdx !== exIdx) setDragOverIdx(exIdx)
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  const from =
+                    dragIdx !== null ? dragIdx : Number(e.dataTransfer.getData('text/plain'))
+                  if (!Number.isNaN(from)) {
+                    handleMoveExercise(from, exIdx)
+                  }
+                  setDragIdx(null)
+                  setDragOverIdx(null)
+                }}
+                onDragEnd={() => {
+                  setDragIdx(null)
+                  setDragOverIdx(null)
+                }}
+              >
                 {/* Header Row */}
                 <div
                   className={styles.exerciseHeader}
                   onClick={() => toggleExpandExercise(activeDay, exIdx)}
                 >
+                  {exercises.length > 1 && (
+                    <span
+                      className={styles.dragHandle}
+                      title="Перетащите карточку, чтобы изменить порядок"
+                      aria-hidden="true"
+                    >
+                      <svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor">
+                        <circle cx="4" cy="3" r="1.5" />
+                        <circle cx="10" cy="3" r="1.5" />
+                        <circle cx="4" cy="9" r="1.5" />
+                        <circle cx="10" cy="9" r="1.5" />
+                        <circle cx="4" cy="15" r="1.5" />
+                        <circle cx="10" cy="15" r="1.5" />
+                      </svg>
+                    </span>
+                  )}
                   <div className={styles.exIndexBadge}>{numStr}</div>
-                  <ExerciseIcon size={34} color="#040900" className={styles.cardExerciseIcon} />
+                  <ExerciseIcon
+                    size={34}
+                    color="#040900"
+                    className={styles.cardExerciseIcon}
+                    exerciseId={ex.exerciseId}
+                    muscleGroup={ex.muscleGroup}
+                  />
                   <div className={styles.exerciseHeaderInfo}>
                     <div className={styles.cardExerciseName}>{ex.name}</div>
                     <div className={styles.cardExerciseSubtitle}>
@@ -195,8 +263,32 @@ function PlanCreator() {
                     </div>
                   </div>
 
-                  {/* Actions: Info, Edit, Delete */}
+                  {/* Actions: Move Up/Down, Info, Edit, Delete */}
                   <div className={styles.exerciseActions} onClick={(e) => e.stopPropagation()}>
+                    {exercises.length > 1 && (
+                      <div className={styles.moveBtnsGroup}>
+                        <button
+                          type="button"
+                          className={styles.moveCardBtn}
+                          disabled={exIdx === 0}
+                          onClick={() => handleMoveExercise(exIdx, exIdx - 1)}
+                          title="Переместить выше"
+                          aria-label="Переместить выше"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.moveCardBtn}
+                          disabled={exIdx === exercises.length - 1}
+                          onClick={() => handleMoveExercise(exIdx, exIdx + 1)}
+                          title="Переместить ниже"
+                          aria-label="Переместить ниже"
+                        >
+                          ▼
+                        </button>
+                      </div>
+                    )}
                     {/* Кнопка информации — переход на страницу с информацией */}
                     <button
                       type="button"

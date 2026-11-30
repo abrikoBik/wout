@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/wout/backend/internal/repository"
 )
@@ -38,4 +39,14 @@ func handleRepoError(w http.ResponseWriter, err error) {
 	default:
 		writeError(w, http.StatusInternalServerError, "internal server error")
 	}
+}
+
+func isFutureDate(dateStr string) (bool, error) {
+	parsed, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		return false, err
+	}
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	return parsed.After(today), nil
 }

@@ -210,6 +210,34 @@ export function PlanProvider({ children }) {
     [enqueuePersist]
   )
 
+  const reorderExercises = useCallback(
+    (dayIdx, fromIdx, toIdx) => {
+      const targetDay = daysRef.current[dayIdx]
+      if (!targetDay) return
+      const list = targetDay.exercises || []
+      if (
+        fromIdx === toIdx ||
+        fromIdx < 0 ||
+        toIdx < 0 ||
+        fromIdx >= list.length ||
+        toIdx >= list.length
+      ) {
+        return
+      }
+      const reordered = [...list]
+      const [moved] = reordered.splice(fromIdx, 1)
+      reordered.splice(toIdx, 0, moved)
+
+      const next = daysRef.current.map((day, idx) =>
+        idx === dayIdx ? { ...day, exercises: reordered } : day
+      )
+      daysRef.current = next
+      setDays(next)
+      enqueuePersist(planTitleRef.current, next)
+    },
+    [enqueuePersist]
+  )
+
   const toggleExpandExercise = useCallback((dayIdx, exIdx) => {
     const next = daysRef.current.map((day, idx) => {
       if (idx === dayIdx) {
@@ -358,6 +386,7 @@ export function PlanProvider({ children }) {
         setActiveMuscles,
         addExerciseToPlan,
         removeExercise,
+        reorderExercises,
         toggleExpandExercise,
         updateSetInExercise,
         addSetToExercise,

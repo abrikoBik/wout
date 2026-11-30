@@ -63,6 +63,8 @@ function ExerciseList() {
                       size={isActive ? 50 : 38}
                       color="#040900"
                       className={styles.exerciseIcon}
+                      exerciseId={ex.id}
+                      muscleGroup={muscleGroup}
                     />
                     <span className={styles.exerciseName}>{ex.name}</span>
                   </button>

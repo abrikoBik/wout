@@ -29,6 +29,7 @@ function RecipeDetailContent({ recipeId }) {
   const [isLoading, setIsLoading] = useState(true)
   const [imageError, setImageError] = useState('')
   const [isUpdatingImage, setIsUpdatingImage] = useState(false)
+  const [imageLoadFailed, setImageLoadFailed] = useState(false)
 
   const [checkedIngredients, setCheckedIngredients] = useState({})
   const [completedSteps, setCompletedSteps] = useState({})
@@ -116,6 +117,7 @@ function RecipeDetailContent({ recipeId }) {
     try {
       const dataUrl = await processRecipeImageFile(file)
       const updated = await recipeApi.updateImage(recipeId, dataUrl)
+      setImageLoadFailed(false)
       setRecipe(updated)
     } catch (err) {
       setImageError(err.message || 'Не удалось обновить фото рецепта.')
@@ -209,11 +211,14 @@ function RecipeDetailContent({ recipeId }) {
         {/* ── Hero Bordered Card: Image + Author/Difficulty/Description ── */}
         <section className={styles.heroCard}>
           <div className={styles.heroImageWrap}>
-            {recipe.image ? (
+            {recipe.image &&
+            recipe.image !== '/recipes/placeholder.svg' &&
+            !imageLoadFailed ? (
               <img
                 src={recipe.image}
                 alt={recipe.title}
                 className={styles.heroImage}
+                onError={() => setImageLoadFailed(true)}
               />
             ) : (
               <div className={styles.heroNoPhoto}>
@@ -235,9 +240,13 @@ function RecipeDetailContent({ recipeId }) {
                   disabled={isUpdatingImage}
                   onClick={() => imageInputRef.current?.click()}
                 >
-                  {isUpdatingImage ? 'Загрузка...' : recipe.image ? 'Сменить фото' : 'Добавить фото'}
+                  {isUpdatingImage
+                    ? 'Загрузка...'
+                    : recipe.image && recipe.image !== '/recipes/placeholder.svg' && !imageLoadFailed
+                      ? 'Сменить фото'
+                      : 'Добавить фото'}
                 </button>
-                {recipe.image && (
+                {recipe.image && recipe.image !== '/recipes/placeholder.svg' && (
                   <button
                     type="button"
                     className={styles.resetPhotoBtn}

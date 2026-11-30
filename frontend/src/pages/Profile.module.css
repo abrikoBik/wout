@@ -537,6 +537,16 @@
   box-shadow: 0 0 10px rgba(84, 240, 11, 0.4);
 }
 
+.heatmapCellFuture {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.heatmapCellFuture:hover {
+  transform: none;
+  border-color: rgba(70, 90, 50, 0.35);
+}
+
 .heatmapLegend {
   display: flex;
   align-items: center;

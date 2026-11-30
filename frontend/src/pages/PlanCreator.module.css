@@ -250,6 +250,72 @@
   border-radius: 3px;
   overflow: hidden;
   width: 100%;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.exerciseCardDragging {
+  opacity: 0.45;
+  transform: scale(0.99);
+}
+
+.exerciseCardDragOver {
+  box-shadow: 0 0 0 2px #54f00b, 0 8px 24px rgba(84, 240, 11, 0.28);
+}
+
+.dragHandle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #364928;
+  cursor: grab;
+  padding: 4px 2px;
+  opacity: 0.7;
+  transition: opacity 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.dragHandle:hover {
+  opacity: 1;
+  color: #040900;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.moveBtnsGroup {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: 4px;
+}
+
+.moveCardBtn {
+  background: transparent;
+  border: 1px solid rgba(4, 9, 0, 0.25);
+  border-radius: 3px;
+  color: #040900;
+  font-size: 9px;
+  line-height: 1;
+  width: 22px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.75;
+  transition: all 0.15s ease;
+}
+
+.moveCardBtn:hover:not(:disabled) {
+  opacity: 1;
+  background: rgba(4, 9, 0, 0.12);
+}
+
+.moveCardBtn:disabled {
+  opacity: 0.22;
+  cursor: not-allowed;
 }
 
 /* Header bar (cream / mint) */

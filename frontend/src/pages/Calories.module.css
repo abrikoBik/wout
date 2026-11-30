@@ -282,6 +282,16 @@
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
 }
 
+.workoutToggleBtnDisabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.workoutToggleBtnDisabled:hover {
+  border-color: rgba(100, 125, 80, 0.5);
+  color: #dcebcc;
+}
+
 /* ── Summary "Всего" Section ───────────────────────────── */
 .summarySection {
   display: flex;

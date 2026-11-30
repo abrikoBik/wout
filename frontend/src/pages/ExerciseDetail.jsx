@@ -119,7 +119,13 @@ function ExerciseDetail() {
         {/* Title row */}
         <div className={styles.titleRow}>
           <div className={styles.titleGroup}>
-            <ExerciseIcon size={46} color="#e5f0dc" className={styles.titleIcon} />
+            <ExerciseIcon
+              size={46}
+              color="#e5f0dc"
+              className={styles.titleIcon}
+              exerciseId={exercise.id}
+              muscleGroup={muscleGroup}
+            />
             <h1 className={styles.exerciseTitle}>{exercise.name}</h1>
           </div>
           {view === 'sets' && (

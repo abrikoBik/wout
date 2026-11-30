@@ -40,6 +40,10 @@ export default function Profile() {
 
   // Active tab: 'overview' | 'metrics' | 'records'
   const [activeTab, setActiveTab] = useState('overview')
+  const [todayISO] = useState(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
 
   // Toast notice
   const [toastMessage, setToastMessage] = useState('')
@@ -251,7 +255,7 @@ export default function Profile() {
   // ── Toggle Activity Day in Heatmap ───────────────────────────
   const toggleActivityCell = async (weekIdx, dayIdx) => {
     const dateStr = currentProfile.activityDates?.[weekIdx]?.[dayIdx]
-    if (!dateStr) return
+    if (!dateStr || dateStr > todayISO) return
     try {
       await toggleActivityDate(dateStr)
     } catch (err) {
@@ -471,15 +475,20 @@ export default function Profile() {
                   {(currentProfile.activityCalendar || []).map((week, wIdx) =>
                     week.map((isDone, dIdx) => {
                       const cellIso = currentProfile.activityDates?.[wIdx]?.[dIdx] || ''
+                      const isFuture = Boolean(cellIso && cellIso > todayISO)
                       const formattedDate = cellIso
                         ? cellIso.split('-').reverse().join('.')
                         : `Неделя ${wIdx + 1}`
                       return (
                         <div
                           key={`cell-${wIdx}-${dIdx}`}
-                          className={`${styles.heatmapCell} ${isDone ? styles.heatmapCellActive : ''}`}
-                          onClick={() => toggleActivityCell(wIdx, dIdx)}
-                          title={`${formattedDate} (${WEEKDAY_NAMES[dIdx]}): ${isDone ? 'Тренировка выполнена' : 'День отдыха'}`}
+                          className={`${styles.heatmapCell} ${isDone ? styles.heatmapCellActive : ''} ${isFuture ? styles.heatmapCellFuture : ''}`}
+                          onClick={() => !isFuture && toggleActivityCell(wIdx, dIdx)}
+                          title={
+                            isFuture
+                              ? `${formattedDate} (${WEEKDAY_NAMES[dIdx]}): День ещё не наступил`
+                              : `${formattedDate} (${WEEKDAY_NAMES[dIdx]}): ${isDone ? 'Тренировка выполнена' : 'День отдыха'}`
+                          }
                         >
                           {isDone ? '✓' : ''}
                         </div>

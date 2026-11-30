@@ -22,6 +22,7 @@ function Recipes() {
   const [selectedDifficulty, setSelectedDifficulty] = useState(0) // 0 = all
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [createError, setCreateError] = useState('')
+  const [brokenImages, setBrokenImages] = useState({})
 
   // Form state for adding a custom recipe
   const [formTitle, setFormTitle] = useState('')
@@ -270,12 +271,17 @@ function Recipes() {
                 }}
               >
                 <div className={styles.imageWrap}>
-                  {recipe.image ? (
+                  {recipe.image &&
+                  recipe.image !== '/recipes/placeholder.svg' &&
+                  !brokenImages[recipe.id] ? (
                     <img
                       src={recipe.image}
                       alt={recipe.title}
                       className={styles.cardImage}
                       loading="lazy"
+                      onError={() =>
+                        setBrokenImages((prev) => ({ ...prev, [recipe.id]: true }))
+                      }
                     />
                   ) : (
                     <div className={styles.noImagePlaceholder}>

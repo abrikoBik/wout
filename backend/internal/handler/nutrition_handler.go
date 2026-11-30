@@ -96,6 +96,15 @@ func (h *NutritionHandler) GetDay(w http.ResponseWriter, r *http.Request) {
 func (h *NutritionHandler) ToggleWorkoutDay(w http.ResponseWriter, r *http.Request) {
 	claims, _ := middleware.ClaimsFromContext(r.Context())
 	dateStr := r.PathValue("date")
+	future, err := isFutureDate(dateStr)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid date format (YYYY-MM-DD)")
+		return
+	}
+	if future {
+		writeError(w, http.StatusBadRequest, "cannot mark workout for a future date")
+		return
+	}
 	day, err := h.nutrition.ToggleWorkoutDay(r.Context(), claims.UserID, dateStr)
 	if err != nil {
 		handleRepoError(w, err)
