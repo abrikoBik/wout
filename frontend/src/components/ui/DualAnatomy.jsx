@@ -10,15 +10,17 @@ import styles from './DualAnatomy.module.css'
  *
  * Props:
  *   - activeMuscles: string[] - array of muscle IDs to highlight (e.g. ['chest', 'lats'])
- *   - height: number | string - height of the anatomy figures (default 1200px)
+ *   - height: number | string | null - optional height override for anatomy figures
  *   - className: string - extra CSS classes for container
  */
 function DualAnatomy({
   activeMuscles = ['chest', 'lats'],
-  height = 1200,
+  height = null,
   className = '',
 }) {
-  const heightStyle = typeof height === 'number' ? `${height}px` : height
+  const containerStyle = height
+    ? { '--dual-anatomy-height': typeof height === 'number' ? `${height}px` : height }
+    : undefined
 
   const frontMuscles = MUSCLE_GROUPS.filter(
     (m) => m.view === 'front' && m.overlay && activeMuscles.includes(m.id)
@@ -31,10 +33,10 @@ function DualAnatomy({
   return (
     <div
       className={`${styles.container} ${className}`}
-      style={{ '--dual-anatomy-height': heightStyle }}
+      style={containerStyle}
     >
       {/* Front View Figure */}
-      <div className={styles.figureWrapper}>
+      <div className={`${styles.figureWrapper} ${styles.figureFront}`}>
         <img
           src={anatomyFront}
           alt="Анатомическая модель (вид спереди)"
@@ -52,7 +54,7 @@ function DualAnatomy({
       </div>
 
       {/* Back View Figure */}
-      <div className={styles.figureWrapper}>
+      <div className={`${styles.figureWrapper} ${styles.figureBack}`}>
         <img
           src={anatomyBack}
           alt="Анатомическая модель (вид сзади)"

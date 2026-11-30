@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from './AuthContext'
 import { workoutApi } from '../api/woutApi'
 
@@ -48,24 +48,37 @@ function serializeDaysForApi(title, days) {
 export function PlanProvider({ children }) {
   const { isAuthenticated } = useAuth()
   const [planId, setPlanId] = useState(null)
-  const [planTitle, setPlanTitle] = useState('Мой тренировочный план')
+  const [planTitle, setPlanTitleState] = useState('Мой тренировочный план')
   const [activeDay, setActiveDay] = useState(0)
   const [days, setDays] = useState([{ name: 'День 1', exercises: [] }])
   const [activeMuscles, setActiveMuscles] = useState([])
+  const [isPlanLoading, setIsPlanLoading] = useState(false)
   const [prevAuth, setPrevAuth] = useState(isAuthenticated)
+
+  const planIdRef = useRef(planId)
+  const planTitleRef = useRef(planTitle)
+  const daysRef = useRef(days)
+  const saveChainRef = useRef(Promise.resolve())
+  const debounceTimerRef = useRef(null)
 
   if (prevAuth !== isAuthenticated) {
     setPrevAuth(isAuthenticated)
     if (!isAuthenticated) {
       setPlanId(null)
-      setPlanTitle('Мой тренировочный план')
+      setPlanTitleState('Мой тренировочный план')
       setDays([{ name: 'День 1', exercises: [] }])
       setActiveDay(0)
+      setIsPlanLoading(false)
+    } else {
+      setIsPlanLoading(true)
     }
   }
 
   useEffect(() => {
     if (!isAuthenticated) {
+      planIdRef.current = null
+      planTitleRef.current = 'Мой тренировочный план'
+      daysRef.current = [{ name: 'День 1', exercises: [] }]
       return
     }
 
@@ -75,13 +88,20 @@ export function PlanProvider({ children }) {
       .then((plans) => {
         if (cancelled || !Array.isArray(plans) || plans.length === 0) return
         const active = plans.find((p) => p.isActive) || plans[0]
+        const mapped = mapServerPlanToDays(active)
+        planIdRef.current = active.id
+        planTitleRef.current = active.title || 'Мой тренировочный план'
+        daysRef.current = mapped
         setPlanId(active.id)
-        setPlanTitle(active.title || 'Мой тренировочный план')
-        setDays(mapServerPlanToDays(active))
+        setPlanTitleState(planTitleRef.current)
+        setDays(mapped)
         setActiveDay(0)
       })
       .catch((err) => {
         console.error('Failed to load workout plans:', err)
+      })
+      .finally(() => {
+        if (!cancelled) setIsPlanLoading(false)
       })
 
     return () => {
@@ -89,84 +109,126 @@ export function PlanProvider({ children }) {
     }
   }, [isAuthenticated])
 
-  const persistPlanToServer = useCallback(
-    async (nextTitle, nextDays) => {
-      if (!isAuthenticated) return null
-      const payload = serializeDaysForApi(nextTitle, nextDays)
-      const saved = planId
-        ? await workoutApi.updatePlan(planId, payload)
-        : await workoutApi.createPlan(payload)
-      if (saved?.id) setPlanId(saved.id)
-      return saved
+  const enqueuePersist = useCallback(
+    (nextTitle, nextDays) => {
+      if (!isAuthenticated) {
+        return Promise.resolve({ ok: false, error: 'Требуется вход в аккаунт' })
+      }
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+        debounceTimerRef.current = null
+      }
+
+      const task = saveChainRef.current.then(async () => {
+        const payload = serializeDaysForApi(nextTitle, nextDays)
+        const currentId = planIdRef.current
+        const saved = currentId
+          ? await workoutApi.updatePlan(currentId, payload)
+          : await workoutApi.createPlan(payload)
+        if (saved?.id) {
+          planIdRef.current = saved.id
+          setPlanId(saved.id)
+        }
+        return { ok: true, plan: saved }
+      })
+
+      // Keep chain alive even if one save fails
+      saveChainRef.current = task.catch((err) => {
+        console.error('Plan sync failed:', err)
+      })
+
+      return task.catch((err) => ({
+        ok: false,
+        error: err.message || 'Не удалось сохранить план',
+      }))
     },
-    [isAuthenticated, planId]
+    [isAuthenticated]
+  )
+
+  const scheduleDebouncedPersist = useCallback(
+    (nextTitle, nextDays) => {
+      if (!isAuthenticated) return
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null
+        enqueuePersist(nextTitle, nextDays)
+      }, 400)
+    },
+    [isAuthenticated, enqueuePersist]
+  )
+
+  const setPlanTitle = useCallback(
+    (nextTitle) => {
+      planTitleRef.current = nextTitle
+      setPlanTitleState(nextTitle)
+      scheduleDebouncedPersist(nextTitle, daysRef.current)
+    },
+    [scheduleDebouncedPersist]
   )
 
   const savePlan = useCallback(async () => {
-    if (!isAuthenticated) {
-      return { ok: true, localOnly: true }
-    }
-    try {
-      await persistPlanToServer(planTitle, days)
-      return { ok: true }
-    } catch (err) {
-      return { ok: false, error: err.message || 'Не удалось сохранить план' }
-    }
-  }, [isAuthenticated, persistPlanToServer, planTitle, days])
+    return enqueuePersist(planTitleRef.current, daysRef.current)
+  }, [enqueuePersist])
 
-  const addExerciseToPlan = (exercise, customSets) => {
-    const newExercise = {
-      id: `${exercise.id}-${Date.now()}`,
-      exerciseId: exercise.id,
-      muscleGroup: exercise.muscleGroup || 'chest',
-      name: exercise.name,
-      isExpanded: false,
-      sets:
-        customSets && customSets.length > 0
-          ? customSets
-          : exercise.defaultSets || [{ reps: 10, weight: 50 }],
-    }
+  const addExerciseToPlan = useCallback(
+    (exercise, customSets) => {
+      const newExercise = {
+        id: `${exercise.id}-${Date.now()}`,
+        exerciseId: exercise.id,
+        muscleGroup: exercise.muscleGroup || 'chest',
+        name: exercise.name,
+        isExpanded: false,
+        sets:
+          customSets && customSets.length > 0
+            ? customSets
+            : exercise.defaultSets || [{ reps: 10, weight: 50 }],
+      }
 
-    setDays((prev) => {
-      const next = prev.map((day, idx) =>
+      const next = daysRef.current.map((day, idx) =>
         idx === activeDay ? { ...day, exercises: [...day.exercises, newExercise] } : day
       )
-      persistPlanToServer(planTitle, next).catch((e) => console.error('Plan sync failed:', e))
-      return next
-    })
-  }
+      daysRef.current = next
+      setDays(next)
+      enqueuePersist(planTitleRef.current, next)
+    },
+    [activeDay, enqueuePersist]
+  )
 
-  const removeExercise = (dayIdx, exIdx) => {
-    setDays((prev) => {
-      const next = prev.map((day, idx) =>
+  const removeExercise = useCallback(
+    (dayIdx, exIdx) => {
+      const next = daysRef.current.map((day, idx) =>
         idx === dayIdx
           ? { ...day, exercises: day.exercises.filter((_, i) => i !== exIdx) }
           : day
       )
-      persistPlanToServer(planTitle, next).catch((e) => console.error('Plan sync failed:', e))
-      return next
-    })
-  }
+      daysRef.current = next
+      setDays(next)
+      enqueuePersist(planTitleRef.current, next)
+    },
+    [enqueuePersist]
+  )
 
-  const toggleExpandExercise = (dayIdx, exIdx) => {
-    setDays((prev) =>
-      prev.map((day, idx) => {
-        if (idx === dayIdx) {
-          return {
-            ...day,
-            exercises: day.exercises.map((ex, i) =>
-              i === exIdx ? { ...ex, isExpanded: !ex.isExpanded } : ex
-            ),
-          }
+  const toggleExpandExercise = useCallback((dayIdx, exIdx) => {
+    const next = daysRef.current.map((day, idx) => {
+      if (idx === dayIdx) {
+        return {
+          ...day,
+          exercises: day.exercises.map((ex, i) =>
+            i === exIdx ? { ...ex, isExpanded: !ex.isExpanded } : ex
+          ),
         }
-        return day
-      })
-    )
-  }
+      }
+      return day
+    })
+    daysRef.current = next
+    setDays(next)
+  }, [])
 
-  const updateSetInExercise = (dayIdx, exIdx, setIdx, field, value) => {
-    setDays((prev) =>
-      prev.map((day, idx) => {
+  const updateSetInExercise = useCallback(
+    (dayIdx, exIdx, setIdx, field, value) => {
+      const next = daysRef.current.map((day, idx) => {
         if (idx === dayIdx) {
           return {
             ...day,
@@ -185,12 +247,16 @@ export function PlanProvider({ children }) {
         }
         return day
       })
-    )
-  }
+      daysRef.current = next
+      setDays(next)
+      scheduleDebouncedPersist(planTitleRef.current, next)
+    },
+    [scheduleDebouncedPersist]
+  )
 
-  const addSetToExercise = (dayIdx, exIdx, newSet) => {
-    setDays((prev) => {
-      const next = prev.map((day, idx) => {
+  const addSetToExercise = useCallback(
+    (dayIdx, exIdx, newSet) => {
+      const next = daysRef.current.map((day, idx) => {
         if (idx === dayIdx) {
           return {
             ...day,
@@ -208,14 +274,16 @@ export function PlanProvider({ children }) {
         }
         return day
       })
-      persistPlanToServer(planTitle, next).catch((e) => console.error('Plan sync failed:', e))
-      return next
-    })
-  }
+      daysRef.current = next
+      setDays(next)
+      enqueuePersist(planTitleRef.current, next)
+    },
+    [enqueuePersist]
+  )
 
-  const removeSetFromExercise = (dayIdx, exIdx, setIdx) => {
-    setDays((prev) => {
-      const next = prev.map((day, idx) => {
+  const removeSetFromExercise = useCallback(
+    (dayIdx, exIdx, setIdx) => {
+      const next = daysRef.current.map((day, idx) => {
         if (idx === dayIdx) {
           return {
             ...day,
@@ -232,54 +300,55 @@ export function PlanProvider({ children }) {
         }
         return day
       })
-      persistPlanToServer(planTitle, next).catch((e) => console.error('Plan sync failed:', e))
-      return next
-    })
-  }
+      daysRef.current = next
+      setDays(next)
+      enqueuePersist(planTitleRef.current, next)
+    },
+    [enqueuePersist]
+  )
 
-  const addDay = () => {
-    setDays((prev) => {
-      if (prev.length >= 7) return prev
-      const next = [...prev, { name: `День ${prev.length + 1}`, exercises: [] }]
-      persistPlanToServer(planTitle, next).catch((e) => console.error('Plan sync failed:', e))
-      return next
-    })
-  }
+  const addDay = useCallback(() => {
+    if (daysRef.current.length >= 7) return
+    const next = [...daysRef.current, { name: `День ${daysRef.current.length + 1}`, exercises: [] }]
+    daysRef.current = next
+    setDays(next)
+    enqueuePersist(planTitleRef.current, next)
+  }, [enqueuePersist])
 
-  const removeDay = (dayIdx) => {
-    setDays((prev) => {
-      if (prev.length <= 1) return prev
-      const updated = prev.filter((_, idx) => idx !== dayIdx)
+  const removeDay = useCallback(
+    (dayIdx) => {
+      if (daysRef.current.length <= 1) return
+      const updated = daysRef.current.filter((_, idx) => idx !== dayIdx)
       const next = updated.map((d, i) => ({
         ...d,
         name: `День ${i + 1}`,
       }))
-      persistPlanToServer(planTitle, next).catch((e) => console.error('Plan sync failed:', e))
-      return next
-    })
-    setActiveDay((prevActive) => {
-      if (prevActive === dayIdx) {
-        return Math.max(0, dayIdx - 1)
-      }
-      if (prevActive > dayIdx) {
-        return prevActive - 1
-      }
-      return prevActive
-    })
-  }
+      daysRef.current = next
+      setDays(next)
+      setActiveDay((prevActive) => {
+        if (prevActive === dayIdx) return Math.max(0, dayIdx - 1)
+        if (prevActive > dayIdx) return prevActive - 1
+        return prevActive
+      })
+      enqueuePersist(planTitleRef.current, next)
+    },
+    [enqueuePersist]
+  )
 
-  const resetPlan = () => {
+  const resetPlan = useCallback(() => {
     const emptyDays = [{ name: 'День 1', exercises: [] }]
+    daysRef.current = emptyDays
     setDays(emptyDays)
     setActiveDay(0)
     setActiveMuscles([])
-    persistPlanToServer(planTitle, emptyDays).catch((e) => console.error('Plan sync failed:', e))
-  }
+    enqueuePersist(planTitleRef.current, emptyDays)
+  }, [enqueuePersist])
 
   return (
     <PlanContext.Provider
       value={{
         planId,
+        isPlanLoading,
         planTitle,
         setPlanTitle,
         activeDay,

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import UserAvatar from '../components/ui/UserAvatar'
@@ -25,8 +25,15 @@ export default function Profile() {
     addPersonalRecord,
     deletePersonalRecord,
     toggleActivityDate,
+    refreshProfile,
     logout,
   } = useAuth()
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshProfile().catch(() => {})
+    }
+  }, [isAuthenticated, refreshProfile])
   const heroFileInputRef = useRef(null)
   const modalFileInputRef = useRef(null)
 

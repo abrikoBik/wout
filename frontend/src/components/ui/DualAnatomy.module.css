@@ -2,26 +2,42 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 48px;
+  gap: clamp(16px, 4vw, 48px);
   width: 100%;
-  margin: 20px auto 40px;
+  margin: 12px auto 32px;
   position: relative;
 }
 
 .figureWrapper {
   position: relative;
-  height: var(--dual-anatomy-height, 1200px);
-  width: fit-content;
-  display: flex;
-  justify-content: center;
+  height: var(--dual-anatomy-height, clamp(520px, min(88vh, 66vw), 960px));
+  flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+  .figureWrapper {
+    height: var(--dual-anatomy-height, clamp(340px, min(72vh, 68vw), 680px));
+  }
+}
+
+@media (max-width: 640px) {
+  .figureWrapper {
+    height: var(--dual-anatomy-height, clamp(200px, min(52vh, 72vw), 420px));
+  }
+}
+
+.figureFront {
+  aspect-ratio: 1265 / 2447;
+}
+
+.figureBack {
+  aspect-ratio: 1097 / 2447;
 }
 
 .anatomyImg {
   display: block;
+  width: 100%;
   height: 100%;
-  width: auto;
-  max-width: none;
-  object-fit: contain;
   user-select: none;
   pointer-events: none;
   filter: drop-shadow(0 0 25px rgba(60, 100, 30, 0.25));
@@ -29,6 +45,8 @@
 
 .overlay {
   position: absolute;
+  display: block;
+  height: auto;
   pointer-events: none;
   opacity: 0.85;
   filter: drop-shadow(0 0 20px rgba(84, 240, 11, 0.85));

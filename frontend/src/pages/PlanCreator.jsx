@@ -35,6 +35,7 @@ function PlanCreator() {
   const [newReps, setNewReps] = useState('')
   const [newWeight, setNewWeight] = useState('')
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [editingCardIdx, setEditingCardIdx] = useState(null)
 
   const currentDayData = days[activeDay] || { name: `День ${activeDay + 1}`, exercises: [] }
@@ -61,10 +62,13 @@ function PlanCreator() {
   }
 
   const handleSave = async () => {
+    setSaveError('')
     const res = await savePlan()
     if (res?.ok) {
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 2500)
+    } else {
+      setSaveError(res?.error || 'Не удалось сохранить план')
     }
   }
 
@@ -77,10 +81,7 @@ function PlanCreator() {
   return (
     <div className={styles.page}>
       {/* ── Standalone Dual Anatomy Component (Front + Back) ── */}
-      <DualAnatomy
-        activeMuscles={activeMuscleIds}
-        height={1200}
-      />
+      <DualAnatomy activeMuscles={activeMuscleIds} />
 
       <div className={styles.container}>
         {/* ── Title & Days Header ───────────────────────────────── */}
@@ -398,6 +399,11 @@ function PlanCreator() {
         {saveSuccess && (
           <div className={styles.toastSuccess}>
             ✓ План успешно сохранен!
+          </div>
+        )}
+        {saveError && (
+          <div className={styles.toastSuccess} style={{ borderColor: '#ff4d4d', color: '#ff6b6b', background: 'rgba(255, 77, 77, 0.18)' }}>
+            ! {saveError}
           </div>
         )}
 
