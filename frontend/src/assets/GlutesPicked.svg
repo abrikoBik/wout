@@ -1,0 +1,14 @@
+<svg width="375" height="215" viewBox="0 0 375 215" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M26 24 C66 6, 138 14, 174 54 C184 96, 180 156, 158 192 C126 210, 62 208, 26 178 C4 142, 4 64, 26 24 Z" fill="url(#glL)" fill-opacity="0.45"/>
+  <path d="M349 24 C309 6, 237 14, 201 54 C191 96, 195 156, 217 192 C249 210, 313 208, 349 178 C371 142, 371 64, 349 24 Z" fill="url(#glR)" fill-opacity="0.45"/>
+  <defs>
+    <linearGradient id="glL" x1="95" y1="12" x2="95" y2="202" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FFA41"/>
+      <stop offset="1" stop-color="#33731D"/>
+    </linearGradient>
+    <linearGradient id="glR" x1="280" y1="12" x2="280" y2="202" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FFA41"/>
+      <stop offset="1" stop-color="#33731D"/>
+    </linearGradient>
+  </defs>
+</svg>

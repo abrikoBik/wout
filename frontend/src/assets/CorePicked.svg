@@ -1,0 +1,9 @@
+<svg width="265" height="450" viewBox="0 0 265 450" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M44 12 C88 4, 177 4, 221 12 C242 52, 248 135, 242 225 C235 315, 195 398, 132 438 C69 398, 29 315, 22 225 C16 135, 22 52, 44 12 Z" fill="url(#coreG)" fill-opacity="0.42"/>
+  <defs>
+    <linearGradient id="coreG" x1="132" y1="8" x2="132" y2="438" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FFA41"/>
+      <stop offset="1" stop-color="#33731D"/>
+    </linearGradient>
+  </defs>
+</svg>

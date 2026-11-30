@@ -91,15 +91,15 @@
 /* ── Muscle Status Badges (Non-clickable, indicative) ─── */
 .muscleBadgesRow {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
   width: 100%;
-  overflow-x: auto;
   padding-bottom: 4px;
 }
 
 .muscleBadge {
-  flex: 1;
-  min-width: 90px;
+  flex: 1 1 110px;
+  min-width: 96px;
   padding: 8px 12px;
   background: rgba(18, 25, 14, 0.5);
   border: 1.5px solid rgba(75, 95, 60, 0.4);

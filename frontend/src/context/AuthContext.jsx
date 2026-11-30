@@ -51,10 +51,16 @@ function buildActivityGrid(activityLogs = []) {
 const MUSCLE_LABELS = {
   chest: 'Грудные мышцы',
   lats: 'Спина и широчайшие',
+  traps: 'Трапеции и верх спины',
   shoulders: 'Дельты и плечи',
   biceps: 'Бицепс',
   triceps: 'Трицепс',
+  forearms: 'Предплечья',
   core: 'Кор и пресс',
+  quads: 'Квадрицепсы',
+  hamstrings: 'Бицепс бедра',
+  glutes: 'Ягодицы',
+  calves: 'Икры',
 }
 
 function computeMuscleDistribution(plans = []) {

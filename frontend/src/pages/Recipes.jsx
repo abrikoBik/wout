@@ -282,6 +282,16 @@ function Recipes() {
                       <span>НЕТ ФОТО</span>
                     </div>
                   )}
+                  <div className={styles.cardRatingBadge} title="Рейтинг рецепта">
+                    <span>{Number(recipe.rating || 0).toFixed(2)}</span>
+                    <svg
+                      className={styles.cardRatingStar}
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 2.2l2.92 6.26 6.88.85-5.08 4.77 1.32 6.82L12 17.52 5.96 20.9l1.32-6.82L2.2 9.31l6.88-.85L12 2.2z" />
+                    </svg>
+                  </div>
                 </div>
 
                 {/* КБЖУ Bar */}

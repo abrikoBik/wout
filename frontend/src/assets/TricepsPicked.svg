@@ -1,0 +1,14 @@
+<svg width="565" height="235" viewBox="0 0 565 235" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M24 14 C10 56, 4 128, 18 190 C28 214, 52 226, 70 212 C88 188, 96 130, 96 68 C96 28, 80 10, 56 8 C40 6, 30 8, 24 14 Z" fill="url(#triL)" fill-opacity="0.45"/>
+  <path d="M541 14 C555 56, 561 128, 547 190 C537 214, 513 226, 495 212 C477 188, 469 130, 469 68 C469 28, 485 10, 509 8 C525 6, 535 8, 541 14 Z" fill="url(#triR)" fill-opacity="0.45"/>
+  <defs>
+    <linearGradient id="triL" x1="50" y1="8" x2="50" y2="218" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FFA41"/>
+      <stop offset="1" stop-color="#33731D"/>
+    </linearGradient>
+    <linearGradient id="triR" x1="515" y1="8" x2="515" y2="218" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FFA41"/>
+      <stop offset="1" stop-color="#33731D"/>
+    </linearGradient>
+  </defs>
+</svg>

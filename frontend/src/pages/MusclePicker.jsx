@@ -2,49 +2,15 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import anatomyFront from '../assets/AnatomyFront.png'
 import anatomyBack from '../assets/AnatomyBack.png'
-import chestOverlay from '../assets/ChestPicked.svg'
-import latsOverlay from '../assets/LatsPicked.svg'
+import { MUSCLE_GROUPS } from '../data/muscles'
 import styles from './MusclePicker.module.css'
-
-const MUSCLE_GROUPS = [
-  {
-    id: 'chest',
-    label: 'ГРУДЬ',
-    view: 'front',
-    overlay: chestOverlay,
-    overlayStyle: {
-      top: '21%',
-      left: '30.5%',
-      width: '32.2%',
-    },
-    labelStyle: {
-      top: '22%',
-      left: '64%',
-    },
-  },
-  {
-    id: 'lats',
-    label: 'СПИНА',
-    view: 'back',
-    overlay: latsOverlay,
-    overlayStyle: {
-      top: '28%',
-      left: '30%',
-      width: '36%',
-    },
-    labelStyle: {
-      top: '25%',
-      left: '68%',
-    },
-  },
-]
 
 function MusclePicker({ onSelect }) {
   const [view, setView] = useState('front')
   const [hovered, setHovered] = useState(null)
   const navigate = useNavigate()
 
-  const visibleMuscles = MUSCLE_GROUPS.filter((m) => m.view === view)
+  const visibleMuscles = MUSCLE_GROUPS.filter((m) => m.view === view && m.overlay)
 
   return (
     <div className={styles.page}>
@@ -63,7 +29,7 @@ function MusclePicker({ onSelect }) {
           <button
             key={muscle.id}
             className={styles.overlayBtn}
-            style={muscle.overlayStyle}
+            style={{ ...muscle.overlayStyle, zIndex: muscle.zIndex || 1 }}
             onMouseEnter={() => setHovered(muscle.id)}
             onMouseLeave={() => setHovered(null)}
             onClick={() => {
@@ -89,7 +55,7 @@ function MusclePicker({ onSelect }) {
                 className={styles.muscleBadge}
                 style={muscle.labelStyle}
               >
-                {muscle.label}
+                {muscle.label.toUpperCase()}
               </span>
             )
         )}

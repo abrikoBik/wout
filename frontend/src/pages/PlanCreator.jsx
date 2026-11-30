@@ -3,16 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { usePlan } from '../context/PlanContext'
 import DualAnatomy from '../components/ui/DualAnatomy'
 import ExerciseIcon from '../components/ui/ExerciseIcon'
+import { MUSCLE_GROUPS } from '../data/muscles'
 import styles from './PlanCreator.module.css'
 
-const MUSCLE_BADGES = [
-  { id: 'chest', label: 'Грудь' },
-  { id: 'shoulders', label: 'Плечи' },
-  { id: 'biceps', label: 'Бицепс' },
-  { id: 'triceps', label: 'Трицепс' },
-  { id: 'core', label: 'Кор' },
-  { id: 'lats', label: 'Спина' },
-]
+const MUSCLE_BADGES = MUSCLE_GROUPS.map((m) => ({ id: m.id, label: m.label }))
 
 function PlanCreator() {
   const navigate = useNavigate()
