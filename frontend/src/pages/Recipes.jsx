@@ -1,9 +1,9 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { recipeApi } from '../api/woutApi'
+import { processRecipeImageFile } from '../utils/avatar'
 import {
-  INITIAL_RECIPES,
   RECIPE_CATEGORIES,
   DIFFICULTY_LEVELS,
 } from '../data/recipes'
@@ -12,7 +12,10 @@ import styles from './Recipes.module.css'
 function Recipes() {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
-  const [allRecipes, setAllRecipes] = useState(INITIAL_RECIPES)
+  const imageInputRef = useRef(null)
+  const [allRecipes, setAllRecipes] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('Все')
@@ -32,18 +35,25 @@ function Recipes() {
   const [formDescription, setFormDescription] = useState('')
   const [formIngredients, setFormIngredients] = useState('')
   const [formSteps, setFormSteps] = useState('')
+  const [formImage, setFormImage] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     recipeApi
       .list()
       .then((list) => {
-        if (!cancelled && Array.isArray(list) && list.length > 0) {
-          setAllRecipes(list)
+        if (!cancelled) {
+          setAllRecipes(Array.isArray(list) ? list : [])
+          setLoadError('')
         }
       })
-      .catch(() => {
-        // Keep static fallback if backend is unavailable
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadError(err.message || 'Не удалось загрузить рецепты')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
       })
     return () => {
       cancelled = true
@@ -101,7 +111,7 @@ function Recipes() {
         difficulty: Number(formDifficulty) || 1,
         prepTime: formPrepTime.trim() || '20 мин',
         servings: 2,
-        image: '/recipes/chicken-quinoa.jpg',
+        image: formImage || null,
         kbzhu: {
           calories: cal,
           proteins: Number(p.toFixed(1)),
@@ -131,9 +141,23 @@ function Recipes() {
       setFormDescription('')
       setFormIngredients('')
       setFormSteps('')
+      setFormImage(null)
       navigate(`/recipes/${created.id}`)
     } catch (err) {
       setCreateError(err.message || 'Не удалось сохранить рецепт')
+    }
+  }
+
+  const handleRecipeImageChange = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await processRecipeImageFile(file)
+      setFormImage(dataUrl)
+      setCreateError('')
+    } catch (err) {
+      setCreateError(err.message || 'Не удалось обработать фото.')
     }
   }
 
@@ -204,7 +228,15 @@ function Recipes() {
         </div>
 
         {/* ── 3-Column Recipe Grid ─────────────────────────── */}
-        {filteredRecipes.length === 0 ? (
+        {isLoading ? (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyText}>Загрузка рецептов...</p>
+          </div>
+        ) : loadError ? (
+          <div className={styles.emptyState}>
+            <p className={styles.emptyText}>{loadError}</p>
+          </div>
+        ) : filteredRecipes.length === 0 ? (
           <div className={styles.emptyState}>
             <p className={styles.emptyText}>
               По вашему запросу рецепты не найдены.
@@ -238,12 +270,18 @@ function Recipes() {
                 }}
               >
                 <div className={styles.imageWrap}>
-                  <img
-                    src={recipe.image}
-                    alt={recipe.title}
-                    className={styles.cardImage}
-                    loading="lazy"
-                  />
+                  {recipe.image ? (
+                    <img
+                      src={recipe.image}
+                      alt={recipe.title}
+                      className={styles.cardImage}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className={styles.noImagePlaceholder}>
+                      <span>НЕТ ФОТО</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* КБЖУ Bar */}
@@ -308,6 +346,46 @@ function Recipes() {
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                 />
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Фотография блюда (необязательно)</label>
+                <div className={styles.imageUploadRow}>
+                  {formImage ? (
+                    <img
+                      src={formImage}
+                      alt="Превью рецепта"
+                      className={styles.imagePreview}
+                    />
+                  ) : (
+                    <div className={styles.imagePreviewText}>НЕТ ФОТО</div>
+                  )}
+                  <div className={styles.imageUploadControls}>
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/*"
+                      className={styles.hiddenFileInput}
+                      onChange={handleRecipeImageChange}
+                    />
+                    <button
+                      type="button"
+                      className={styles.uploadPhotoBtn}
+                      onClick={() => imageInputRef.current?.click()}
+                    >
+                      {formImage ? 'Сменить фото' : 'Загрузить фото'}
+                    </button>
+                    {formImage && (
+                      <button
+                        type="button"
+                        className={styles.removePhotoBtn}
+                        onClick={() => setFormImage(null)}
+                      >
+                        Удалить фото
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className={styles.formRow3Grid}>

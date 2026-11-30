@@ -53,8 +53,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "valid email is required")
 		return
 	}
-	if len(req.Password) < 4 {
-		writeError(w, http.StatusBadRequest, "password must be at least 4 characters")
+	if len(req.Password) < 6 {
+		writeError(w, http.StatusBadRequest, "password must be at least 6 characters")
 		return
 	}
 	if req.Username == "" {
@@ -132,31 +132,6 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	profile, err := h.users.GetProfile(r.Context(), user.ID)
-	if err != nil {
-		handleRepoError(w, err)
-		return
-	}
-
-	token, err := auth.SignToken(h.jwtSecret, user.ID, user.Username, user.Email, h.tokenTTL)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to sign token")
-		return
-	}
-
-	writeJSON(w, http.StatusOK, map[string]any{
-		"token":   token,
-		"profile": profile,
-	})
-}
-
-func (h *AuthHandler) DemoLogin(w http.ResponseWriter, r *http.Request) {
-	hash, err := auth.HashPassword("demo1234")
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to prepare demo account")
-		return
-	}
-
-	user, profile, err := h.users.EnsureDemoUser(r.Context(), hash)
 	if err != nil {
 		handleRepoError(w, err)
 		return

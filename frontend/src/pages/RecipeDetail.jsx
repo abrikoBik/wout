@@ -1,13 +1,10 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import UserAvatar from '../components/ui/UserAvatar'
 import { recipeApi } from '../api/woutApi'
-import {
-  DIFFICULTY_LEVELS,
-  getRecipeById,
-  loadCommentsForRecipe,
-} from '../data/recipes'
+import { processRecipeImageFile } from '../utils/avatar'
+import { DIFFICULTY_LEVELS } from '../data/recipes'
 import styles from './RecipeDetail.module.css'
 
 function formatCommentDate(iso) {
@@ -26,14 +23,18 @@ function RecipeDetailContent({ recipeId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { isAuthenticated, profile } = useAuth()
+  const imageInputRef = useRef(null)
 
-  const [recipe, setRecipe] = useState(() => getRecipeById(recipeId))
+  const [recipe, setRecipe] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [imageError, setImageError] = useState('')
+  const [isUpdatingImage, setIsUpdatingImage] = useState(false)
 
   const [checkedIngredients, setCheckedIngredients] = useState({})
   const [completedSteps, setCompletedSteps] = useState({})
 
   // Comments state
-  const [comments, setComments] = useState(() => loadCommentsForRecipe(recipeId))
+  const [comments, setComments] = useState([])
   const [commentText, setCommentText] = useState('')
   const [commentRating, setCommentRating] = useState(5)
 
@@ -41,33 +42,45 @@ function RecipeDetailContent({ recipeId }) {
     let cancelled = false
     Promise.all([
       recipeApi.get(recipeId).catch(() => null),
-      recipeApi.listComments(recipeId).catch(() => null),
-    ]).then(([serverRecipe, serverComments]) => {
-      if (cancelled) return
-      if (serverRecipe) setRecipe(serverRecipe)
-      if (Array.isArray(serverComments)) {
+      recipeApi.listComments(recipeId).catch(() => []),
+    ])
+      .then(([serverRecipe, serverComments]) => {
+        if (cancelled) return
+        setRecipe(serverRecipe)
         setComments(
-          serverComments.map((c) => ({
-            ...c,
-            createdAt: formatCommentDate(c.createdAt),
-          }))
+          Array.isArray(serverComments)
+            ? serverComments.map((c) => ({
+                ...c,
+                createdAt: formatCommentDate(c.createdAt),
+              }))
+            : []
         )
-      }
-    })
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
     return () => {
       cancelled = true
     }
   }, [recipeId])
 
-  // Compute displayed rating dynamically when user comments exist
+  // 0 comments => 0 stars; otherwise average of comment ratings
   const displayedRating = useMemo(() => {
-    if (!recipe) return 0
-    const userRatings = comments.filter((c) => !c.isSeed && typeof c.rating === 'number')
-    if (userRatings.length === 0) return recipe.rating
-    // Blend base rating (weight 10) with user ratings
-    const sumUser = userRatings.reduce((acc, c) => acc + c.rating, 0)
-    return (recipe.rating * 10 + sumUser) / (10 + userRatings.length)
-  }, [recipe, comments])
+    const rated = comments.filter((c) => typeof c.rating === 'number' && c.rating > 0)
+    if (rated.length === 0) return 0
+    const sum = rated.reduce((acc, c) => acc + c.rating, 0)
+    return sum / rated.length
+  }, [comments])
+
+  if (isLoading) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.notFound}>
+          <h2>Загрузка рецепта...</h2>
+        </div>
+      </div>
+    )
+  }
 
   if (!recipe) {
     return (
@@ -87,6 +100,43 @@ function RecipeDetailContent({ recipeId }) {
   }
 
   const diff = DIFFICULTY_LEVELS[recipe.difficulty] || DIFFICULTY_LEVELS[1]
+  const isOwnRecipe = Boolean(
+    isAuthenticated &&
+      profile?.id &&
+      !recipe.isSystem &&
+      recipe.authorId === profile.id
+  )
+
+  const handleRecipePhotoUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !isOwnRecipe) return
+    setImageError('')
+    setIsUpdatingImage(true)
+    try {
+      const dataUrl = await processRecipeImageFile(file)
+      const updated = await recipeApi.updateImage(recipeId, dataUrl)
+      setRecipe(updated)
+    } catch (err) {
+      setImageError(err.message || 'Не удалось обновить фото рецепта.')
+    } finally {
+      setIsUpdatingImage(false)
+    }
+  }
+
+  const handleRecipePhotoReset = async () => {
+    if (!isOwnRecipe) return
+    setImageError('')
+    setIsUpdatingImage(true)
+    try {
+      const updated = await recipeApi.updateImage(recipeId, null)
+      setRecipe(updated)
+    } catch (err) {
+      setImageError(err.message || 'Не удалось сбросить фото рецепта.')
+    } finally {
+      setIsUpdatingImage(false)
+    }
+  }
 
   const toggleIngredient = (idx) => {
     setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
@@ -159,12 +209,50 @@ function RecipeDetailContent({ recipeId }) {
         {/* ── Hero Bordered Card: Image + Author/Difficulty/Description ── */}
         <section className={styles.heroCard}>
           <div className={styles.heroImageWrap}>
-            <img
-              src={recipe.image}
-              alt={recipe.title}
-              className={styles.heroImage}
-            />
+            {recipe.image ? (
+              <img
+                src={recipe.image}
+                alt={recipe.title}
+                className={styles.heroImage}
+              />
+            ) : (
+              <div className={styles.heroNoPhoto}>
+                <span>ФОТО ПОКА НЕ ДОБАВЛЕНО</span>
+              </div>
+            )}
+            {isOwnRecipe && (
+              <div className={styles.heroImageActions}>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  className={styles.hiddenFileInput}
+                  onChange={handleRecipePhotoUpload}
+                />
+                <button
+                  type="button"
+                  className={styles.changePhotoBtn}
+                  disabled={isUpdatingImage}
+                  onClick={() => imageInputRef.current?.click()}
+                >
+                  {isUpdatingImage ? 'Загрузка...' : recipe.image ? 'Сменить фото' : 'Добавить фото'}
+                </button>
+                {recipe.image && (
+                  <button
+                    type="button"
+                    className={styles.resetPhotoBtn}
+                    disabled={isUpdatingImage}
+                    onClick={handleRecipePhotoReset}
+                  >
+                    Сбросить
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+          {imageError && (
+            <div className={styles.imageErrorBanner}>! {imageError}</div>
+          )}
 
           <div className={styles.heroInfo}>
             <div className={styles.metaHeader}>

@@ -9,7 +9,7 @@ import styles from './Auth.module.css'
 function Auth({ initialMode = 'login' }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated, hasAccount, profile, login, register, loginAsDemo } = useAuth()
+  const { isAuthenticated, login, register } = useAuth()
   const regFileInputRef = useRef(null)
 
   const [mode, setMode] = useState(
@@ -97,16 +97,6 @@ function Auth({ initialMode = 'login' }) {
     }
   }
 
-  const handleDemoLogin = async () => {
-    setError('')
-    const res = await loginAsDemo()
-    if (res && !res.ok) {
-      setError(res.error)
-      return
-    }
-    navigate(redirectTo, { replace: true })
-  }
-
   return (
     <div className={styles.page}>
       <div className={styles.authWrapper}>
@@ -149,7 +139,7 @@ function Auth({ initialMode = 'login' }) {
                 <input
                   type="text"
                   required
-                  placeholder={hasAccount && profile ? profile.email : 'alex@wout.app'}
+                  placeholder="email@example.com или username"
                   className={styles.input}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
@@ -180,39 +170,12 @@ function Auth({ initialMode = 'login' }) {
               <button type="submit" className={styles.primaryBtn}>
                 Войти
               </button>
-
-              <div className={styles.dividerRow}>
-                <span className={styles.dividerLine} />
-                <span className={styles.dividerText}>или</span>
-                <span className={styles.dividerLine} />
-              </div>
-
-              <button
-                type="button"
-                className={styles.demoBtn}
-                onClick={handleDemoLogin}
-              >
-                {hasAccount && profile
-                  ? `Быстрый вход (@${profile.username})`
-                  : 'Войти как демо-атлет (alex_wolf)'}
-              </button>
-
-              {!hasAccount && (
-                <p className={styles.hintText}>
-                  Демо-доступ: <code>alex@wout.app</code> / <code>demo1234</code>
-                </p>
-              )}
             </form>
           )}
 
           {/* ── REGISTER FORM ───────────────────────────────── */}
           {mode === 'register' && (
             <form onSubmit={handleRegisterSubmit} className={styles.form}>
-              {hasAccount && profile && (
-                <div className={styles.noticeBanner}>
-                  В приложении поддерживается только 1 профиль. Новая регистрация заменит текущий локальный аккаунт <strong>@{profile.username}</strong>.
-                </div>
-              )}
 
               <div className={styles.avatarUploadRow}>
                 <UserAvatar
@@ -294,8 +257,8 @@ function Auth({ initialMode = 'login' }) {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={4}
-                    placeholder="Минимум 4 символа"
+                    minLength={6}
+                    placeholder="Минимум 6 символов"
                     className={styles.input}
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
@@ -307,7 +270,7 @@ function Auth({ initialMode = 'login' }) {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={4}
+                    minLength={6}
                     placeholder="Повторите пароль"
                     className={styles.input}
                     value={regConfirmPassword}

@@ -24,16 +24,20 @@ function buildActivityGrid(activityLogs = []) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
+  // Align columns strictly to Monday (0) .. Sunday (6) matching WEEKDAY_NAMES
+  const todayWeekdayIdx = (today.getDay() + 6) % 7
+  const currentWeekMonday = new Date(today)
+  currentWeekMonday.setDate(today.getDate() - todayWeekdayIdx)
+
   const matrix = []
   const dates = []
-  // 28 days ending today, arranged as 4 weeks x 7 days
+  // 4 Monday-to-Sunday weeks ending with the current week
   for (let w = 0; w < 4; w++) {
     const row = []
     const dateRow = []
     for (let d = 0; d < 7; d++) {
-      const offsetDays = (3 - w) * 7 + (6 - d)
-      const cellDate = new Date(today)
-      cellDate.setDate(today.getDate() - offsetDays)
+      const cellDate = new Date(currentWeekMonday)
+      cellDate.setDate(currentWeekMonday.getDate() - (3 - w) * 7 + d)
       const iso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`
       row.push(byDate.get(iso) || 0)
       dateRow.push(iso)
@@ -154,7 +158,7 @@ export function AuthProvider({ children }) {
       initialProfile ? Promise.resolve(initialProfile) : profileApi.getProfile(),
       profileApi.listMeasurements().catch(() => []),
       profileApi.listRecords().catch(() => []),
-      profileApi.listActivity(28).catch(() => []),
+      profileApi.listActivity(35).catch(() => []),
       workoutApi.listPlans().catch(() => []),
       nutritionApi.getGoals().catch(() => null),
     ])
@@ -200,8 +204,8 @@ export function AuthProvider({ children }) {
       if (!normalizedEmail || !normalizedEmail.includes('@')) {
         return { ok: false, error: 'Введите корректный email.' }
       }
-      if (!password || password.length < 4) {
-        return { ok: false, error: 'Пароль должен содержать не менее 4 символов.' }
+      if (!password || password.length < 6) {
+        return { ok: false, error: 'Пароль должен содержать не менее 6 символов.' }
       }
 
       try {
@@ -241,17 +245,6 @@ export function AuthProvider({ children }) {
     },
     [loadFullProfile]
   )
-
-  const loginAsDemo = useCallback(async () => {
-    try {
-      const res = await authApi.demoLogin()
-      setAuthToken(res.token)
-      await loadFullProfile(res.profile)
-      return { ok: true }
-    } catch (err) {
-      return { ok: false, error: err.message || 'Не удалось выполнить демо-вход.' }
-    }
-  }, [loadFullProfile])
 
   const logout = useCallback(() => {
     setAuthToken('')
@@ -326,7 +319,6 @@ export function AuthProvider({ children }) {
         profile,
         register,
         login,
-        loginAsDemo,
         logout,
         updateProfile,
         addMeasurement,

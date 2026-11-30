@@ -39,6 +39,45 @@ export function processAvatarFile(file) {
   })
 }
 
+/**
+ * Resizes and compresses a recipe photo preserving aspect ratio (max 960x640 JPEG Data URL).
+ */
+export function processRecipeImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Выберите файл изображения (JPG, PNG, WebP).'))
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Не удалось прочитать файл.'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('Некорректное изображение.'))
+      img.onload = () => {
+        const maxW = 960
+        const maxH = 640
+        const scale = Math.min(1, maxW / img.width, maxH / img.height)
+        const targetW = Math.max(1, Math.round(img.width * scale))
+        const targetH = Math.max(1, Math.round(img.height * scale))
+
+        const canvas = document.createElement('canvas')
+        canvas.width = targetW
+        canvas.height = targetH
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          resolve(String(reader.result))
+          return
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH)
+        resolve(canvas.toDataURL('image/jpeg', 0.84))
+      }
+      img.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 export function getInitials(name, username) {
   const source = (name || username || 'W').trim()
   const parts = source.split(/\s+/).filter(Boolean)

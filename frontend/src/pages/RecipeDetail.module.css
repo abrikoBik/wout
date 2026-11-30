@@ -89,6 +89,7 @@
 }
 
 .heroImageWrap {
+  position: relative;
   width: 100%;
   height: 100%;
   min-height: 240px;
@@ -102,6 +103,73 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.heroNoPhoto {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+  background: #0b1306;
+  color: #6f8460;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.heroImageActions {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-start;
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+.changePhotoBtn {
+  background: rgba(4, 9, 0, 0.85);
+  border: 1px solid #54f00b;
+  color: #54f00b;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.changePhotoBtn:hover:not(:disabled) {
+  background: #54f00b;
+  color: #040900;
+}
+
+.resetPhotoBtn {
+  background: rgba(4, 9, 0, 0.85);
+  border: 1px solid rgba(255, 77, 77, 0.75);
+  color: #ff6b6b;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.imageErrorBanner {
+  grid-column: 1 / -1;
+  padding: 8px 14px;
+  color: #ff6b6b;
+  background: rgba(255, 77, 77, 0.12);
+  border-top: 1px solid rgba(255, 77, 77, 0.35);
+  font-size: 13px;
 }
 
 .heroInfo {

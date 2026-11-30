@@ -20,6 +20,10 @@ import (
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		logger.Error("invalid configuration", "err", err)
+		os.Exit(1)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -70,7 +74,6 @@ func main() {
 	// Auth
 	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
-	mux.HandleFunc("POST /api/v1/auth/demo", authHandler.DemoLogin)
 
 	// Profile, Measurements, Personal Records & Activity
 	mux.HandleFunc("GET /api/v1/profile", requireAuth(profileHandler.GetProfile))
@@ -109,13 +112,18 @@ func main() {
 	mux.HandleFunc("GET /api/v1/recipes", recipeHandler.List)
 	mux.HandleFunc("GET /api/v1/recipes/{id}", recipeHandler.Get)
 	mux.HandleFunc("POST /api/v1/recipes", requireAuth(recipeHandler.Create))
+	mux.HandleFunc("PATCH /api/v1/recipes/{id}/image", requireAuth(recipeHandler.UpdateImage))
 	mux.HandleFunc("GET /api/v1/recipes/{id}/comments", recipeHandler.ListComments)
 	mux.HandleFunc("POST /api/v1/recipes/{id}/comments", requireAuth(recipeHandler.AddComment))
 	mux.HandleFunc("DELETE /api/v1/recipes/{id}/comments/{commentId}", requireAuth(recipeHandler.DeleteComment))
 
 	rootHandler := middleware.Recover(logger)(
-		middleware.Logger(logger)(
-			middleware.CORS(cfg.CORSAllowedOrigins)(mux),
+		middleware.SecurityHeaders()(
+			middleware.LimitBody(2 << 20)(
+				middleware.Logger(logger)(
+					middleware.CORS(cfg.CORSAllowedOrigins)(mux),
+				),
+			),
 		),
 	)
 

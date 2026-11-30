@@ -193,12 +193,37 @@ func (r *NutritionRepository) GetDay(ctx context.Context, userID, dateStr string
 }
 
 func (r *NutritionRepository) ToggleWorkoutDay(ctx context.Context, userID, dateStr string) (*models.NutritionDay, error) {
-	if _, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var isWorkout bool
+	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO nutrition_days (user_id, log_date, is_workout)
 		VALUES ($1, $2::date, TRUE)
 		ON CONFLICT (user_id, log_date)
 		DO UPDATE SET is_workout = NOT nutrition_days.is_workout
-	`, userID, dateStr); err != nil {
+		RETURNING is_workout
+	`, userID, dateStr).Scan(&isWorkout); err != nil {
+		return nil, err
+	}
+
+	count := 0
+	if isWorkout {
+		count = 1
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO workout_activity_logs (user_id, activity_date, workouts_count)
+		VALUES ($1, $2::date, $3)
+		ON CONFLICT (user_id, activity_date)
+		DO UPDATE SET workouts_count = EXCLUDED.workouts_count
+	`, userID, dateStr, count); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return r.GetDay(ctx, userID, dateStr)

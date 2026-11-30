@@ -45,24 +45,6 @@ func (h *RecipeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	comments, err := h.recipes.ListComments(r.Context(), recipeID)
-	if err != nil {
-		handleRepoError(w, err)
-		return
-	}
-
-	// Blend base rating (weight 10) with non-seed user ratings, matching frontend formula.
-	var userSum, userCount float64
-	for _, c := range comments {
-		if !c.IsSeed {
-			userSum += float64(c.Rating)
-			userCount++
-		}
-	}
-	if userCount > 0 {
-		rec.Rating = math.Round(((rec.Rating*10+userSum)/(10+userCount))*100) / 100
-	}
-
 	writeJSON(w, http.StatusOK, rec)
 }
 
@@ -106,6 +88,10 @@ func (h *RecipeHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if req.KBZHU.Calories <= 0 {
 		req.KBZHU.Calories = int(math.Round(req.KBZHU.ProteinsG*4 + req.KBZHU.FatsG*9 + req.KBZHU.CarbsG*4))
 	}
+	if !isValidRecipeImage(req.ImageURL) {
+		writeError(w, http.StatusBadRequest, "invalid image format")
+		return
+	}
 
 	rec := models.Recipe{
 		Title:       req.Title,
@@ -126,6 +112,43 @@ func (h *RecipeHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
+}
+
+type updateRecipeImageRequest struct {
+	Image *string `json:"image"`
+}
+
+func (h *RecipeHandler) UpdateImage(w http.ResponseWriter, r *http.Request) {
+	claims, _ := middleware.ClaimsFromContext(r.Context())
+	recipeID := r.PathValue("id")
+
+	var req updateRecipeImageRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+	if !isValidRecipeImage(req.Image) {
+		writeError(w, http.StatusBadRequest, "invalid image format")
+		return
+	}
+
+	updated, err := h.recipes.UpdateImage(r.Context(), claims.UserID, recipeID, req.Image)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func isValidRecipeImage(img *string) bool {
+	if img == nil || *img == "" {
+		return true
+	}
+	val := strings.TrimSpace(*img)
+	return strings.HasPrefix(val, "data:image/") ||
+		strings.HasPrefix(val, "/recipes/") ||
+		strings.HasPrefix(val, "https://") ||
+		strings.HasPrefix(val, "http://")
 }
 
 func (h *RecipeHandler) ListComments(w http.ResponseWriter, r *http.Request) {

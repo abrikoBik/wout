@@ -5,8 +5,6 @@ export const authApi = {
     apiRequest('/api/v1/auth/register', { method: 'POST', body: payload, auth: false }),
   login: (payload) =>
     apiRequest('/api/v1/auth/login', { method: 'POST', body: payload, auth: false }),
-  demoLogin: () =>
-    apiRequest('/api/v1/auth/demo', { method: 'POST', auth: false }),
 }
 
 export const profileApi = {
@@ -73,6 +71,11 @@ export const recipeApi = {
   },
   get: (id) => apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}`, { auth: false }),
   create: (payload) => apiRequest('/api/v1/recipes', { method: 'POST', body: payload }),
+  updateImage: (id, image) =>
+    apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}/image`, {
+      method: 'PATCH',
+      body: { image },
+    }),
   listComments: (id) =>
     apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}/comments`, { auth: false }),
   addComment: (id, payload) =>

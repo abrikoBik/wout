@@ -34,11 +34,11 @@ func TestSignAndVerifyToken(t *testing.T) {
 }
 
 func TestHashAndCheckPassword(t *testing.T) {
-	hash, err := HashPassword("demo1234")
+	hash, err := HashPassword("strong-test-pass")
 	if err != nil {
 		t.Fatalf("HashPassword failed: %v", err)
 	}
-	if !CheckPassword("demo1234", hash) {
+	if !CheckPassword("strong-test-pass", hash) {
 		t.Fatal("expected password to match hash")
 	}
 	if CheckPassword("wrong", hash) {

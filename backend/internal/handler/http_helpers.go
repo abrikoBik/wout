@@ -33,6 +33,8 @@ func handleRepoError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "resource not found")
 	case errors.Is(err, repository.ErrConflict):
 		writeError(w, http.StatusConflict, "resource already exists")
+	case errors.Is(err, repository.ErrForbidden):
+		writeError(w, http.StatusForbidden, "forbidden")
 	default:
 		writeError(w, http.StatusInternalServerError, "internal server error")
 	}

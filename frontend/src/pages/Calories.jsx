@@ -17,16 +17,6 @@ const DEFAULT_GOALS = {
   calories: 2200,
 }
 
-const PRESET_FOODS = [
-  { name: 'Гречневая каша', proteins: 2, fats: 1, carbs: 7, calories: 45 },
-  { name: 'Куриная грудка (отварная)', proteins: 31, fats: 3.6, carbs: 0, calories: 165 },
-  { name: 'Овсяная каша на воде', proteins: 3.5, fats: 1.5, carbs: 15, calories: 88 },
-  { name: 'Яйцо куриное вареное', proteins: 12.7, fats: 11.5, carbs: 0.7, calories: 157 },
-  { name: 'Творог 5%', proteins: 16, fats: 5, carbs: 3, calories: 121 },
-  { name: 'Рис басмати', proteins: 2.8, fats: 0.4, carbs: 28, calories: 130 },
-  { name: 'Банан', proteins: 1.5, fats: 0.2, carbs: 21.8, calories: 96 },
-]
-
 function toISODate(year, monthIdx, day) {
   return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
@@ -93,7 +83,7 @@ function Calories() {
 
   // Per-day data storage: { [YYYY-MM-DD]: { isWorkout, meals: { breakfast: [], lunch: [], dinner: [], other: [] } } }
   const [daysData, setDaysData] = useState({})
-  const [presets, setPresets] = useState(PRESET_FOODS)
+  const [presets, setPresets] = useState([])
 
   // Daily goals / limits (user editable)
   const [goals, setGoals] = useState(DEFAULT_GOALS)
@@ -513,8 +503,8 @@ function Calories() {
 
   // Day badge status:
   // 1. Workout day -> RED ('workout')
-  // 2. Past day (date < today) -> GREEN ('success')
-  // 3. Today & future days (date >= today) -> NEUTRAL ('neutral')
+  // 2. Past day & today (date <= today) -> GREEN ('success')
+  // 3. Future days (date > today) -> NEUTRAL ('neutral')
   const getDayStatus = (iso) => {
     const d = daysData[iso]
     if (d?.isWorkout) return 'workout' // RED
@@ -522,11 +512,11 @@ function Calories() {
     const cellDate = parseISODateLocal(iso)
     cellDate.setHours(0, 0, 0, 0)
 
-    if (cellDate < TODAY_DATE) {
-      return 'success' // GREEN: уже прошедший день
+    if (cellDate <= TODAY_DATE) {
+      return 'success' // GREEN: прошедший и текущий день
     }
 
-    return 'neutral' // Сегодня и будущие дни
+    return 'neutral' // Будущие дни
   }
 
   // Month grid cells

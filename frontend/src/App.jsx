@@ -33,10 +33,6 @@ function ProtectedRoute({ children }) {
 }
 
 function App() {
-  function handleMuscleSelect(muscle) {
-    console.log('Selected muscle group:', muscle.id)
-  }
-
   return (
     <AuthProvider>
       <PlanProvider>
@@ -63,7 +59,7 @@ function App() {
               path="/muscle-picker"
               element={
                 <ProtectedRoute>
-                  <MusclePicker onSelect={handleMuscleSelect} />
+                  <MusclePicker />
                 </ProtectedRoute>
               }
             />

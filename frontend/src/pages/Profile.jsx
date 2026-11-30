@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import UserAvatar from '../components/ui/UserAvatar'
+import WeightChart from '../components/ui/WeightChart'
 import { processAvatarFile } from '../utils/avatar'
 import {
   GOAL_OPTIONS,
@@ -71,16 +72,16 @@ export default function Profile() {
     category: COMMON_EXERCISES[0].category,
   })
 
-  // Weight goal progress percent
+  // Directional weight goal progress percent
   const weightProgress = useMemo(() => {
     if (!currentProfile) return 0
-    const cur = currentProfile.currentWeight || 75
-    const start = currentProfile.startWeight || 70
-    const target = currentProfile.targetWeight || 80
-    const totalDiff = Math.abs(target - start)
-    if (totalDiff === 0) return 100
-    const progressDiff = Math.abs(cur - start)
-    return Math.min(100, Math.round((progressDiff / totalDiff) * 100))
+    const cur = Number(currentProfile.currentWeight) || 0
+    const start = Number(currentProfile.startWeight) || cur
+    const target = Number(currentProfile.targetWeight) || cur
+    const totalDiff = target - start
+    if (totalDiff === 0) return cur === target ? 100 : 0
+    const pct = ((cur - start) / totalDiff) * 100
+    return Math.max(0, Math.min(100, Math.round(pct)))
   }, [currentProfile])
 
   if (isLoading) {
@@ -468,16 +469,22 @@ export default function Profile() {
 
                 <div className={styles.heatmapGrid}>
                   {(currentProfile.activityCalendar || []).map((week, wIdx) =>
-                    week.map((isDone, dIdx) => (
-                      <div
-                        key={`cell-${wIdx}-${dIdx}`}
-                        className={`${styles.heatmapCell} ${isDone ? styles.heatmapCellActive : ''}`}
-                        onClick={() => toggleActivityCell(wIdx, dIdx)}
-                        title={`Неделя ${wIdx + 1}, ${WEEKDAY_NAMES[dIdx]}: ${isDone ? 'Тренировка выполнена' : 'День отдыха'}`}
-                      >
-                        {isDone ? '✓' : ''}
-                      </div>
-                    ))
+                    week.map((isDone, dIdx) => {
+                      const cellIso = currentProfile.activityDates?.[wIdx]?.[dIdx] || ''
+                      const formattedDate = cellIso
+                        ? cellIso.split('-').reverse().join('.')
+                        : `Неделя ${wIdx + 1}`
+                      return (
+                        <div
+                          key={`cell-${wIdx}-${dIdx}`}
+                          className={`${styles.heatmapCell} ${isDone ? styles.heatmapCellActive : ''}`}
+                          onClick={() => toggleActivityCell(wIdx, dIdx)}
+                          title={`${formattedDate} (${WEEKDAY_NAMES[dIdx]}): ${isDone ? 'Тренировка выполнена' : 'День отдыха'}`}
+                        >
+                          {isDone ? '✓' : ''}
+                        </div>
+                      )
+                    })
                   )}
                 </div>
               </div>
@@ -568,34 +575,13 @@ export default function Profile() {
                 </button>
               </div>
 
-              <div className={styles.weightGoalBox}>
-                <div className={styles.weightMetricCol}>
-                  <span className={styles.weightMetricLabel}>Начальный</span>
-                  <span className={styles.weightMetricVal}>
-                    {currentProfile.startWeight} кг
-                  </span>
-                </div>
-
-                <div className={styles.weightProgressCol}>
-                  <div className={styles.weightProgressLabel}>
-                    <span>Текущий: {currentProfile.currentWeight} кг</span>
-                    <span>{weightProgress}% к цели</span>
-                  </div>
-                  <div className={styles.weightProgressBarBg}>
-                    <div
-                      className={styles.weightProgressBarFill}
-                      style={{ width: `${weightProgress}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.weightMetricCol}>
-                  <span className={styles.weightMetricLabel}>Целевой</span>
-                  <span className={styles.weightMetricVal}>
-                    {currentProfile.targetWeight} кг
-                  </span>
-                </div>
-              </div>
+              <WeightChart
+                history={currentProfile.measurementHistory || []}
+                startWeight={currentProfile.startWeight}
+                currentWeight={currentProfile.currentWeight}
+                targetWeight={currentProfile.targetWeight}
+                progressPct={weightProgress}
+              />
 
               <div className={styles.bmiCard}>
                 <div>

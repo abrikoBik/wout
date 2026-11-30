@@ -27,30 +27,32 @@ type RecipeFilter struct {
 
 func (r *RecipeRepository) List(ctx context.Context, f RecipeFilter) ([]models.Recipe, error) {
 	query := `
-		SELECT id, author_id, author_name, title, category, difficulty, prep_time, servings,
-		       image_url, description, calories, proteins_g, fats_g, carbs_g, base_rating, is_system, created_at
-		FROM recipes
+		SELECT r.id, r.author_id, r.author_name, r.title, r.category, r.difficulty, r.prep_time, r.servings,
+		       r.image_url, r.description, r.calories, r.proteins_g, r.fats_g, r.carbs_g,
+		       COALESCE((SELECT ROUND(AVG(rc.rating)::numeric, 2) FROM recipe_comments rc WHERE rc.recipe_id = r.id), 0) AS rating,
+		       r.is_system, r.created_at
+		FROM recipes r
 		WHERE 1=1
 	`
 	var args []any
 	argIdx := 1
 
 	if f.Category != "" && f.Category != "Все" {
-		query += fmt.Sprintf(" AND category = $%d", argIdx)
+		query += fmt.Sprintf(" AND r.category = $%d", argIdx)
 		args = append(args, f.Category)
 		argIdx++
 	}
 	if f.Difficulty >= 1 && f.Difficulty <= 3 {
-		query += fmt.Sprintf(" AND difficulty = $%d", argIdx)
+		query += fmt.Sprintf(" AND r.difficulty = $%d", argIdx)
 		args = append(args, f.Difficulty)
 		argIdx++
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
-		query += fmt.Sprintf(" AND (title ILIKE $%d OR description ILIKE $%d)", argIdx, argIdx)
+		query += fmt.Sprintf(" AND (r.title ILIKE $%d OR r.description ILIKE $%d)", argIdx, argIdx)
 		args = append(args, "%"+q+"%")
 		argIdx++
 	}
-	query += ` ORDER BY is_system DESC, created_at DESC`
+	query += ` ORDER BY r.is_system DESC, r.created_at DESC`
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -81,10 +83,12 @@ func (r *RecipeRepository) GetByID(ctx context.Context, recipeID string) (*model
 	rec.Ingredients = []string{}
 	rec.Steps = []string{}
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, author_id, author_name, title, category, difficulty, prep_time, servings,
-		       image_url, description, calories, proteins_g, fats_g, carbs_g, base_rating, is_system, created_at
-		FROM recipes
-		WHERE id = $1
+		SELECT r.id, r.author_id, r.author_name, r.title, r.category, r.difficulty, r.prep_time, r.servings,
+		       r.image_url, r.description, r.calories, r.proteins_g, r.fats_g, r.carbs_g,
+		       COALESCE((SELECT ROUND(AVG(rc.rating)::numeric, 2) FROM recipe_comments rc WHERE rc.recipe_id = r.id), 0) AS rating,
+		       r.is_system, r.created_at
+		FROM recipes r
+		WHERE r.id = $1
 	`, recipeID).Scan(
 		&rec.ID, &rec.AuthorID, &rec.AuthorName, &rec.Title, &rec.Category,
 		&rec.Difficulty, &rec.PrepTime, &rec.Servings, &rec.ImageURL, &rec.Description,
@@ -141,12 +145,15 @@ func (r *RecipeRepository) Create(ctx context.Context, userID, authorName string
 	if rec.ID == "" {
 		rec.ID = "custom-" + uuid.NewString()[:8]
 	}
+	if rec.ImageURL != nil && strings.TrimSpace(*rec.ImageURL) == "" {
+		rec.ImageURL = nil
+	}
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO recipes (
 			id, author_id, author_name, title, category, difficulty, prep_time, servings,
 			image_url, description, calories, proteins_g, fats_g, carbs_g, base_rating, is_system
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,5.00,FALSE)
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0.00,FALSE)
 	`, rec.ID, userID, authorName, rec.Title, rec.Category, rec.Difficulty, rec.PrepTime,
 		rec.Servings, rec.ImageURL, rec.Description, rec.KBZHU.Calories,
 		rec.KBZHU.ProteinsG, rec.KBZHU.FatsG, rec.KBZHU.CarbsG); err != nil {
@@ -175,6 +182,32 @@ func (r *RecipeRepository) Create(ctx context.Context, userID, authorName string
 		return nil, err
 	}
 	return r.GetByID(ctx, rec.ID)
+}
+
+func (r *RecipeRepository) UpdateImage(ctx context.Context, userID, recipeID string, imageURL *string) (*models.Recipe, error) {
+	var authorID sql.NullString
+	var isSystem bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT author_id, is_system
+		FROM recipes
+		WHERE id = $1
+	`, recipeID).Scan(&authorID, &isSystem)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if isSystem || !authorID.Valid || authorID.String != userID {
+		return nil, ErrForbidden
+	}
+
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE recipes SET image_url = $2 WHERE id = $1
+	`, recipeID, imageURL); err != nil {
+		return nil, err
+	}
+	return r.GetByID(ctx, recipeID)
 }
 
 func (r *RecipeRepository) ListComments(ctx context.Context, recipeID string) ([]models.RecipeComment, error) {

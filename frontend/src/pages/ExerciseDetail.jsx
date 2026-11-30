@@ -3,7 +3,6 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlan } from '../context/PlanContext'
 import AnatomyPanel from '../components/ui/AnatomyPanel'
 import ExerciseIcon from '../components/ui/ExerciseIcon'
-import { getExercise } from '../data/exercises'
 import { workoutApi } from '../api/woutApi'
 import styles from './ExerciseDetail.module.css'
 
@@ -12,19 +11,18 @@ function ExerciseDetail() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { addExerciseToPlan } = usePlan()
-  const [exercise, setExercise] = useState(() => getExercise(muscleGroup, exerciseId))
+  const [exercise, setExercise] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
 
   const initialView = searchParams.get('view') === 'technique' ? 'technique' : searchParams.get('view') === 'video' ? 'video' : 'sets'
   const isFromPlan = searchParams.get('from') === 'plan' || Boolean(searchParams.get('view'))
   const [view, setView] = useState(initialView)
-  const [sets, setSets] = useState(
-    () => exercise?.defaultSets?.map((s) => ({ ...s })) || [
-      { reps: 10, weight: 100 },
-      { reps: 10, weight: 100 },
-      { reps: 12, weight: 100 },
-      { reps: 12, weight: 100 },
-    ]
-  )
+  const [sets, setSets] = useState([
+    { reps: 10, weight: 100 },
+    { reps: 10, weight: 100 },
+    { reps: 12, weight: 100 },
+    { reps: 12, weight: 100 },
+  ])
   const [isPlaying, setIsPlaying] = useState(false)
 
   useEffect(() => {
@@ -40,12 +38,25 @@ function ExerciseDetail() {
         }
       })
       .catch(() => {
-        // Keep local fallback if API unavailable
+        if (!cancelled) setExercise(null)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
       })
     return () => {
       cancelled = true
     }
   }, [exerciseId])
+
+  if (isLoading) {
+    return (
+      <div className={styles.page}>
+        <div style={{ color: '#dcebcc', padding: '100px 40px', textAlign: 'center', width: '100%' }}>
+          Загрузка упражнения...
+        </div>
+      </div>
+    )
+  }
 
   if (!exercise) {
     return (
