@@ -1,16 +1,16 @@
-# React + Vite
+# Интерфейс Wout
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Для разработки запустите PostgreSQL и API из корня проекта после [настройки окружения](../README.md):
 
-Currently, two official plugins are available:
+```sh
+docker compose up -d --build postgres api
+cd frontend
+npm ci
+npm run dev
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Откройте адрес, который напечатает Vite. В режиме разработки Vite пересылает запросы к `/api` и `/health` на `http://localhost:8080`. Если вы изменили порт API, обновите адрес в [настройках прокси](vite.config.js).
 
-## React Compiler
+## Проверка изменений
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Из каталога `frontend` выполните `npm run lint` для проверки кода и `npm run build` для сборки. Готовые файлы появятся в `dist/`.
