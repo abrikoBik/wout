@@ -1,0 +1,10 @@
+{
+	default_sni {$WOUT_LAN_IP}
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://{$WOUT_LAN_IP} {
+	tls internal
+	reverse_proxy frontend:80
+}

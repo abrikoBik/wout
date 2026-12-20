@@ -19,7 +19,7 @@ func NewWorkoutRepository(db *sql.DB) *WorkoutRepository {
 }
 
 func (r *WorkoutRepository) ListMuscleGroups(ctx context.Context) ([]models.MuscleGroup, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, label, label_en, view_side
 		FROM muscle_groups
 		ORDER BY id
@@ -52,7 +52,7 @@ func (r *WorkoutRepository) ListExercises(ctx context.Context, muscleGroup strin
 	}
 	query += ` ORDER BY is_custom ASC, name ASC`
 
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := session(ctx, r.db).QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (r *WorkoutRepository) ListExercises(ctx context.Context, muscleGroup strin
 }
 
 func (r *WorkoutRepository) GetExercise(ctx context.Context, exerciseID string) (*models.Exercise, error) {
-	row := r.db.QueryRowContext(ctx, `
+	row := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, muscle_group_id, name, default_sets, technique, video_url, is_custom
 		FROM exercises
 		WHERE id = $1
@@ -112,7 +112,7 @@ func scanExercise(s scanner) (models.Exercise, error) {
 }
 
 func (r *WorkoutRepository) ListPlans(ctx context.Context, userID string) ([]models.WorkoutPlan, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, user_id, title, is_active, created_at, updated_at
 		FROM workout_plans
 		WHERE user_id = $1
@@ -147,7 +147,7 @@ func (r *WorkoutRepository) ListPlans(ctx context.Context, userID string) ([]mod
 
 func (r *WorkoutRepository) GetPlan(ctx context.Context, userID, planID string) (*models.WorkoutPlan, error) {
 	var p models.WorkoutPlan
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, user_id, title, is_active, created_at, updated_at
 		FROM workout_plans
 		WHERE id = $1 AND user_id = $2
@@ -168,7 +168,7 @@ func (r *WorkoutRepository) GetPlan(ctx context.Context, userID, planID string) 
 }
 
 func (r *WorkoutRepository) loadPlanDays(ctx context.Context, planID string) ([]models.WorkoutPlanDay, error) {
-	dayRows, err := r.db.QueryContext(ctx, `
+	dayRows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, day_order, name
 		FROM workout_plan_days
 		WHERE plan_id = $1
@@ -193,7 +193,7 @@ func (r *WorkoutRepository) loadPlanDays(ctx context.Context, planID string) ([]
 	}
 
 	for i := range days {
-		exRows, err := r.db.QueryContext(ctx, `
+		exRows, err := session(ctx, r.db).QueryContext(ctx, `
 			SELECT id, exercise_id, muscle_group_id, exercise_name, sort_order
 			FROM workout_plan_exercises
 			WHERE day_id = $1
@@ -219,7 +219,7 @@ func (r *WorkoutRepository) loadPlanDays(ctx context.Context, planID string) ([]
 		}
 
 		for j := range exercises {
-			setRows, err := r.db.QueryContext(ctx, `
+			setRows, err := session(ctx, r.db).QueryContext(ctx, `
 				SELECT id, set_order, reps, weight_kg
 				FROM workout_plan_sets
 				WHERE plan_exercise_id = $1
@@ -264,7 +264,7 @@ type SavePlanExerciseInput struct {
 
 // UpsertPlan creates a new plan (when planID == "") or replaces the structure of an existing plan.
 func (r *WorkoutRepository) UpsertPlan(ctx context.Context, userID, planID string, input SavePlanInput) (*models.WorkoutPlan, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +344,7 @@ func (r *WorkoutRepository) UpsertPlan(ctx context.Context, userID, planID strin
 }
 
 func (r *WorkoutRepository) DeletePlan(ctx context.Context, userID, planID string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM workout_plans WHERE id = $1 AND user_id = $2`, planID, userID)
+	res, err := session(ctx, r.db).ExecContext(ctx, `DELETE FROM workout_plans WHERE id = $1 AND user_id = $2`, planID, userID)
 	if err != nil {
 		return err
 	}

@@ -1,3 +1,4 @@
+import { profileKey, readLocal, writeLocal } from '../api/storage'
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { getAuthToken, setAuthToken } from '../api/client'
@@ -155,21 +156,37 @@ function hydrateProfile(baseProfile, measurements = [], records = [], activity =
 }
 
 export function AuthProvider({ children }) {
+  const [initialPlans, setInitialPlans] = useState(null)
   const [profile, setProfile] = useState(null)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isLoading, setIsLoading] = useState(() => Boolean(getAuthToken()))
 
   const loadFullProfile = useCallback(async (initialProfile = null) => {
+    const token = getAuthToken()
+    if (initialProfile) writeLocal(profileKey, initialProfile)
+    if (!readLocal(profileKey)?.id) {
+      const firstProfile = await profileApi.getProfile()
+      if (token !== getAuthToken()) return
+      writeLocal(profileKey, firstProfile)
+    }
     const [base, measurements, records, activity, plans, goals] = await Promise.all([
-      initialProfile ? Promise.resolve(initialProfile) : profileApi.getProfile(),
+      profileApi.getProfile().catch(error => {
+        if (initialProfile && !error.status) return initialProfile
+        throw error
+      }),
       profileApi.listMeasurements().catch(() => []),
       profileApi.listRecords().catch(() => []),
       profileApi.listActivity(35).catch(() => []),
-      workoutApi.listPlans().catch(() => []),
+      navigator.onLine ? workoutApi.listPlans().catch(() => null) : null,
       nutritionApi.getGoals().catch(() => null),
     ])
 
-    const hydrated = hydrateProfile(base, measurements, records, activity, plans, goals)
+    const draft = readLocal('wout_plan_' + base.id)
+    const activePlans = draft && (draft.pending || !plans) ? [draft] : plans
+    const hydrated = hydrateProfile(base, measurements, records, activity, activePlans || [], goals)
+    if (token !== getAuthToken()) return
+    writeLocal(profileKey, hydrated)
+    setInitialPlans(plans)
     setProfile(hydrated)
     setIsAuthenticated(true)
     return hydrated
@@ -183,11 +200,16 @@ export function AuthProvider({ children }) {
 
     let cancelled = false
     loadFullProfile()
-      .catch(() => {
-        if (!cancelled) {
+      .catch((error) => {
+        if (cancelled || token !== getAuthToken()) return
+        if (error.status === 401 || error.status === 403) {
           setAuthToken('')
-          setProfile(null)
-          setIsAuthenticated(false)
+          return
+        }
+        const cached = readLocal(profileKey)
+        if (cached?.id) {
+          setProfile(cached)
+          setIsAuthenticated(true)
         }
       })
       .finally(() => {
@@ -254,6 +276,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     setAuthToken('')
+    setInitialPlans(null)
     setProfile(null)
     setIsAuthenticated(false)
   }, [])
@@ -280,6 +303,7 @@ export function AuthProvider({ children }) {
     }
 
     const updated = await profileApi.updateProfile(payload)
+    if (readLocal(profileKey)?.id === updated.id) writeLocal(profileKey, { ...profile, ...updated })
     setProfile((prev) => (prev ? { ...prev, ...updated } : updated))
     return updated
   }, [profile])
@@ -318,6 +342,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
+        initialPlans,
         isAuthenticated,
         isLoading,
         hasAccount: Boolean(profile),

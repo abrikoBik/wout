@@ -1,0 +1,19 @@
+{
+	default_sni {$WOUT_LAN_IP}
+	auto_https disable_redirects
+	skip_install_trust
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+}
+
+https://{$WOUT_LAN_IP} {
+	tls internal
+	reverse_proxy frontend:80
+}
+
+https://{$WOUT_DUCKDNS_NAME}.duckdns.org {
+	tls {
+		dns duckdns {env.DUCKDNS_API_TOKEN}
+		resolvers 1.1.1.1 8.8.8.8
+	}
+	reverse_proxy frontend:80
+}

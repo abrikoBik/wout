@@ -1,3 +1,4 @@
+import { profileKey } from './storage'
 const TOKEN_KEY = 'wout_auth_token_v1'
 const API_BASE = import.meta.env.VITE_API_URL || ''
 
@@ -18,6 +19,7 @@ export function getAuthToken() {
 
 export function setAuthToken(token) {
   try {
+    localStorage.removeItem(profileKey)
     if (token) {
       localStorage.setItem(TOKEN_KEY, token)
     } else {
@@ -44,6 +46,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   const res = await fetch(`${API_BASE}${path}`, {
+    signal: globalThis.AbortSignal?.timeout?.(method === 'GET' ? 5000 : 15000),
     method,
     headers: finalHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -59,6 +62,7 @@ export async function apiRequest(path, options = {}) {
     try {
       data = JSON.parse(text)
     } catch {
+      if (res.ok) throw new Error('Сервер не подтвердил операцию')
       data = { error: text }
     }
   }

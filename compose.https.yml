@@ -1,0 +1,16 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      WOUT_LAN_IP: ${WOUT_LAN_IP:?Set WOUT_LAN_IP in .env}
+    ports:
+      - "${WOUT_LAN_IP}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - wout_caddy_data:/data
+
+volumes:
+  wout_caddy_data:

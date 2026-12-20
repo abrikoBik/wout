@@ -35,3 +35,7 @@ go.work.sum
 
 ./backend/go.mod
 ./backend/go.sum
+
+# Public certificate exported for Android
+/wout-android-ca.crt
+./docs

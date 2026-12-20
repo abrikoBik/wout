@@ -1,0 +1,10 @@
+# Apply after compose.https.yml to keep the IP address and Caddy data volume.
+services:
+  caddy:
+    image: wout-caddy-duckdns:local
+    build: ./deploy/duckdns
+    environment:
+      WOUT_DUCKDNS_NAME: ${WOUT_DUCKDNS_NAME:?Set the DuckDNS subdomain label in .env}
+      DUCKDNS_API_TOKEN: ${DUCKDNS_API_TOKEN:?Set the DuckDNS token in .env}
+    volumes:
+      - ./deploy/duckdns/Caddyfile:/etc/caddy/Caddyfile:ro

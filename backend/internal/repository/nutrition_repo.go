@@ -18,7 +18,7 @@ func NewNutritionRepository(db *sql.DB) *NutritionRepository {
 
 func (r *NutritionRepository) GetGoals(ctx context.Context, userID string) (*models.NutritionGoals, error) {
 	var g models.NutritionGoals
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT calories, proteins_g, fats_g, carbs_g
 		FROM nutrition_goals
 		WHERE user_id = $1
@@ -34,7 +34,7 @@ func (r *NutritionRepository) GetGoals(ctx context.Context, userID string) (*mod
 
 func (r *NutritionRepository) UpsertGoals(ctx context.Context, userID string, g models.NutritionGoals) (*models.NutritionGoals, error) {
 	var out models.NutritionGoals
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		INSERT INTO nutrition_goals (user_id, calories, proteins_g, fats_g, carbs_g, updated_at)
 		VALUES ($1, $2, $3, $4, $5, NOW())
 		ON CONFLICT (user_id) DO UPDATE
@@ -55,14 +55,14 @@ func (r *NutritionRepository) ListPresets(ctx context.Context, userID string) ([
 	var rows *sql.Rows
 	var err error
 	if userID == "" {
-		rows, err = r.db.QueryContext(ctx, `
+		rows, err = session(ctx, r.db).QueryContext(ctx, `
 			SELECT id, name, proteins_g, fats_g, carbs_g, calories, is_system
 			FROM food_presets
 			WHERE is_system = TRUE
 			ORDER BY name ASC
 		`)
 	} else {
-		rows, err = r.db.QueryContext(ctx, `
+		rows, err = session(ctx, r.db).QueryContext(ctx, `
 			SELECT id, name, proteins_g, fats_g, carbs_g, calories, is_system
 			FROM food_presets
 			WHERE is_system = TRUE OR user_id = $1
@@ -86,7 +86,7 @@ func (r *NutritionRepository) ListPresets(ctx context.Context, userID string) ([
 }
 
 func (r *NutritionRepository) ListDays(ctx context.Context, userID, fromDate, toDate string) ([]models.NutritionDay, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT nd.id, TO_CHAR(nd.log_date, 'YYYY-MM-DD'), nd.is_workout
 		FROM nutrition_days nd
 		WHERE nd.user_id = $1
@@ -123,7 +123,7 @@ func (r *NutritionRepository) ListDays(ctx context.Context, userID, fromDate, to
 
 	result := make([]models.NutritionDay, 0, len(dayRows))
 	for i := range dayRows {
-		mRows, err := r.db.QueryContext(ctx, `
+		mRows, err := session(ctx, r.db).QueryContext(ctx, `
 			SELECT id, meal_type, food_name, proteins_g, fats_g, carbs_g, calories, created_at
 			FROM meal_entries
 			WHERE nutrition_day_id = $1
@@ -159,7 +159,7 @@ func (r *NutritionRepository) GetDay(ctx context.Context, userID, dateStr string
 	}
 
 	var dayID string
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, is_workout
 		FROM nutrition_days
 		WHERE user_id = $1 AND log_date = $2::date
@@ -171,7 +171,7 @@ func (r *NutritionRepository) GetDay(ctx context.Context, userID, dateStr string
 		return nil, err
 	}
 
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, meal_type, food_name, proteins_g, fats_g, carbs_g, calories, created_at
 		FROM meal_entries
 		WHERE nutrition_day_id = $1
@@ -193,7 +193,7 @@ func (r *NutritionRepository) GetDay(ctx context.Context, userID, dateStr string
 }
 
 func (r *NutritionRepository) ToggleWorkoutDay(ctx context.Context, userID, dateStr string) (*models.NutritionDay, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +230,7 @@ func (r *NutritionRepository) ToggleWorkoutDay(ctx context.Context, userID, date
 }
 
 func (r *NutritionRepository) AddMealEntry(ctx context.Context, userID, dateStr string, entry models.MealEntry) (*models.MealEntry, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,7 @@ func (r *NutritionRepository) AddMealEntry(ctx context.Context, userID, dateStr 
 }
 
 func (r *NutritionRepository) DeleteMealEntry(ctx context.Context, userID, entryID string) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := session(ctx, r.db).ExecContext(ctx, `
 		DELETE FROM meal_entries me
 		USING nutrition_days nd
 		WHERE me.nutrition_day_id = nd.id

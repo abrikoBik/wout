@@ -798,3 +798,30 @@
     padding: 13px;
   }
 }
+
+@media (max-width: 600px) {
+  .exerciseHeader {
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .dragHandle { display: none; }
+  .exerciseHeaderInfo { min-width: 0; overflow-wrap: anywhere; }
+  .cardExerciseName { font-size: 15px; }
+  .exerciseActions { flex-basis: 100%; justify-content: flex-end; }
+  .moveBtnsGroup { margin-right: auto; flex-direction: row; gap: 8px; }
+  .moveCardBtn, .infoExerciseBtn, .editExerciseBtn, .removeExerciseBtn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .expandedSetsContainer { padding: 10px 6px; }
+  .setRowContent { min-width: 0; padding-left: 4px; gap: 6px; }
+  .inlineEditSetGroup { gap: 10px; }
+  .inlineEditField { flex-direction: column; gap: 2px; }
+  .inlineEditInput, .inlineSetInput { min-width: 0; font-size: 16px; height: 38px; }
+  .inlineSetInput { flex: 1; }
+  .setRepsText, .setWeightText { width: auto; }
+  .cardEditFooter { flex-wrap: wrap; gap: 8px; }
+}

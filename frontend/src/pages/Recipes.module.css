@@ -569,11 +569,13 @@
   }
 
   .controlsBar {
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
   }
 
   .categoriesRow {
+    max-width: 100%;
     overflow-x: auto;
     flex-wrap: nowrap;
     padding-bottom: 2px;

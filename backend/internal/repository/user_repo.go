@@ -34,7 +34,7 @@ type CreateUserParams struct {
 // CreateUserWithDefaults atomically creates a user, profile, initial measurement,
 // default nutrition goals, and an empty starter workout plan.
 func (r *UserRepository) CreateUserWithDefaults(ctx context.Context, p CreateUserParams) (*models.User, *models.UserProfile, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -128,7 +128,7 @@ func (r *UserRepository) CreateUserWithDefaults(ctx context.Context, p CreateUse
 // FindByIdentifier looks up a user by email or username (case-insensitive).
 func (r *UserRepository) FindByIdentifier(ctx context.Context, identifier string) (*models.User, error) {
 	var user models.User
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, email, username, password_hash, created_at, updated_at
 		FROM users
 		WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1)
@@ -147,7 +147,7 @@ func (r *UserRepository) FindByIdentifier(ctx context.Context, identifier string
 // GetProfile fetches the user profile joined with users table.
 func (r *UserRepository) GetProfile(ctx context.Context, userID string) (*models.UserProfile, error) {
 	var profile models.UserProfile
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT u.id, u.username, u.email,
 		       p.name, p.avatar_url, p.avatar_color, p.badge, p.goal, p.bio, p.gender, p.age,
 		       p.height_cm, p.current_weight_kg, p.start_weight_kg, p.target_weight_kg, p.body_fat_pct,
@@ -189,7 +189,7 @@ type UpdateProfileParams struct {
 }
 
 func (r *UserRepository) UpdateProfile(ctx context.Context, userID string, p UpdateProfileParams) (*models.UserProfile, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,7 @@ func (r *UserRepository) UpdateProfile(ctx context.Context, userID string, p Upd
 }
 
 func (r *UserRepository) ListMeasurements(ctx context.Context, userID string) ([]models.BodyMeasurement, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, user_id, weight_kg, chest_cm, biceps_cm, waist_cm, hips_cm, shoulders_cm, neck_cm, calves_cm, measured_at
 		FROM body_measurements
 		WHERE user_id = $1
@@ -266,18 +266,21 @@ func (r *UserRepository) ListMeasurements(ctx context.Context, userID string) ([
 }
 
 func (r *UserRepository) AddMeasurement(ctx context.Context, userID string, m models.BodyMeasurement) (*models.BodyMeasurement, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if m.MeasuredAt.IsZero() {
+		m.MeasuredAt = time.Now()
+	}
 	var created models.BodyMeasurement
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO body_measurements (user_id, weight_kg, chest_cm, biceps_cm, waist_cm, hips_cm, shoulders_cm, neck_cm, calves_cm)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO body_measurements (user_id, weight_kg, chest_cm, biceps_cm, waist_cm, hips_cm, shoulders_cm, neck_cm, calves_cm, measured_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id, user_id, weight_kg, chest_cm, biceps_cm, waist_cm, hips_cm, shoulders_cm, neck_cm, calves_cm, measured_at
-	`, userID, m.WeightKg, m.ChestCm, m.BicepsCm, m.WaistCm, m.HipsCm, m.ShouldersCm, m.NeckCm, m.CalvesCm).Scan(
+	`, userID, m.WeightKg, m.ChestCm, m.BicepsCm, m.WaistCm, m.HipsCm, m.ShouldersCm, m.NeckCm, m.CalvesCm, m.MeasuredAt).Scan(
 		&created.ID, &created.UserID, &created.WeightKg, &created.ChestCm, &created.BicepsCm,
 		&created.WaistCm, &created.HipsCm, &created.ShouldersCm, &created.NeckCm, &created.CalvesCm, &created.MeasuredAt,
 	)
@@ -298,7 +301,7 @@ func (r *UserRepository) AddMeasurement(ctx context.Context, userID string, m mo
 }
 
 func (r *UserRepository) ListPersonalRecords(ctx context.Context, userID string) ([]models.PersonalRecord, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, user_id, exercise_id, exercise_name, category, weight_kg, reps, estimated_1rm, recorded_at
 		FROM personal_records
 		WHERE user_id = $1
@@ -330,12 +333,15 @@ func (r *UserRepository) AddPersonalRecord(ctx context.Context, userID string, p
 		est1RM = math.Round(pr.WeightKg * (1 + float64(pr.Reps)/30.0))
 	}
 
+	if pr.RecordedAt.IsZero() {
+		pr.RecordedAt = time.Now()
+	}
 	var created models.PersonalRecord
-	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO personal_records (user_id, exercise_id, exercise_name, category, weight_kg, reps, estimated_1rm)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	err := session(ctx, r.db).QueryRowContext(ctx, `
+		INSERT INTO personal_records (user_id, exercise_id, exercise_name, category, weight_kg, reps, estimated_1rm, recorded_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, user_id, exercise_id, exercise_name, category, weight_kg, reps, estimated_1rm, recorded_at
-	`, userID, pr.ExerciseID, pr.ExerciseName, pr.Category, pr.WeightKg, pr.Reps, est1RM).Scan(
+	`, userID, pr.ExerciseID, pr.ExerciseName, pr.Category, pr.WeightKg, pr.Reps, est1RM, pr.RecordedAt).Scan(
 		&created.ID, &created.UserID, &created.ExerciseID, &created.ExerciseName,
 		&created.Category, &created.WeightKg, &created.Reps, &created.Estimated1RM, &created.RecordedAt,
 	)
@@ -346,7 +352,7 @@ func (r *UserRepository) AddPersonalRecord(ctx context.Context, userID string, p
 }
 
 func (r *UserRepository) DeletePersonalRecord(ctx context.Context, userID, recordID string) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := session(ctx, r.db).ExecContext(ctx, `
 		DELETE FROM personal_records WHERE id = $1 AND user_id = $2
 	`, recordID, userID)
 	if err != nil {
@@ -364,7 +370,7 @@ func (r *UserRepository) DeletePersonalRecord(ctx context.Context, userID, recor
 
 func (r *UserRepository) ListActivity(ctx context.Context, userID string, daysBack int) ([]models.ActivityLog, error) {
 	since := time.Now().UTC().AddDate(0, 0, -daysBack).Format("2006-01-02")
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT TO_CHAR(activity_date, 'YYYY-MM-DD'), workouts_count
 		FROM workout_activity_logs
 		WHERE user_id = $1 AND activity_date >= $2::date
@@ -387,7 +393,7 @@ func (r *UserRepository) ListActivity(ctx context.Context, userID string, daysBa
 }
 
 func (r *UserRepository) ToggleActivity(ctx context.Context, userID, dateStr string) (*models.ActivityLog, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}

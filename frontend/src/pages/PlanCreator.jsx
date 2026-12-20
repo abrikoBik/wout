@@ -12,6 +12,7 @@ function PlanCreator() {
   const navigate = useNavigate()
   const {
     planTitle,
+    syncMessage,
     activeDay,
     setActiveDay,
     days,
@@ -95,6 +96,7 @@ function PlanCreator() {
       <DualAnatomy activeMuscles={activeMuscleIds} />
 
       <div className={styles.container}>
+        {syncMessage && <div role="status" className={styles.toastSuccess}>{syncMessage}</div>}
         {/* ── Title & Days Header ───────────────────────────────── */}
         <div className={styles.titleRow}>
           <h1 className={styles.planTitle}>{planTitle}</h1>
@@ -482,7 +484,7 @@ function PlanCreator() {
         </button>
 
         {/* ── Save Notification Toast ──────────────────────────── */}
-        {saveSuccess && (
+        {saveSuccess && !syncMessage && (
           <div className={styles.toastSuccess}>
             ✓ План успешно сохранен!
           </div>

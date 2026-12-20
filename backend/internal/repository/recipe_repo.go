@@ -54,7 +54,7 @@ func (r *RecipeRepository) List(ctx context.Context, f RecipeFilter) ([]models.R
 	}
 	query += ` ORDER BY r.is_system DESC, r.created_at DESC`
 
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := session(ctx, r.db).QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func (r *RecipeRepository) GetByID(ctx context.Context, recipeID string) (*model
 	var rec models.Recipe
 	rec.Ingredients = []string{}
 	rec.Steps = []string{}
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT r.id, r.author_id, r.author_name, r.title, r.category, r.difficulty, r.prep_time, r.servings,
 		       r.image_url, r.description, r.calories, r.proteins_g, r.fats_g, r.carbs_g,
 		       COALESCE((SELECT ROUND(AVG(rc.rating)::numeric, 2) FROM recipe_comments rc WHERE rc.recipe_id = r.id), 0) AS rating,
@@ -102,7 +102,7 @@ func (r *RecipeRepository) GetByID(ctx context.Context, recipeID string) (*model
 		return nil, err
 	}
 
-	ingRows, err := r.db.QueryContext(ctx, `
+	ingRows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT ingredient_text FROM recipe_ingredients WHERE recipe_id = $1 ORDER BY sort_order ASC
 	`, recipeID)
 	if err != nil {
@@ -117,7 +117,7 @@ func (r *RecipeRepository) GetByID(ctx context.Context, recipeID string) (*model
 		rec.Ingredients = append(rec.Ingredients, line)
 	}
 
-	stepRows, err := r.db.QueryContext(ctx, `
+	stepRows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT instruction FROM recipe_steps WHERE recipe_id = $1 ORDER BY step_order ASC
 	`, recipeID)
 	if err != nil {
@@ -136,7 +136,7 @@ func (r *RecipeRepository) GetByID(ctx context.Context, recipeID string) (*model
 }
 
 func (r *RecipeRepository) Create(ctx context.Context, userID, authorName string, rec models.Recipe) (*models.Recipe, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := begin(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func (r *RecipeRepository) Create(ctx context.Context, userID, authorName string
 func (r *RecipeRepository) UpdateImage(ctx context.Context, userID, recipeID string, imageURL *string) (*models.Recipe, error) {
 	var authorID sql.NullString
 	var isSystem bool
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		SELECT author_id, is_system
 		FROM recipes
 		WHERE id = $1
@@ -202,7 +202,7 @@ func (r *RecipeRepository) UpdateImage(ctx context.Context, userID, recipeID str
 		return nil, ErrForbidden
 	}
 
-	if _, err := r.db.ExecContext(ctx, `
+	if _, err := session(ctx, r.db).ExecContext(ctx, `
 		UPDATE recipes SET image_url = $2 WHERE id = $1
 	`, recipeID, imageURL); err != nil {
 		return nil, err
@@ -211,7 +211,7 @@ func (r *RecipeRepository) UpdateImage(ctx context.Context, userID, recipeID str
 }
 
 func (r *RecipeRepository) ListComments(ctx context.Context, recipeID string) ([]models.RecipeComment, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := session(ctx, r.db).QueryContext(ctx, `
 		SELECT id, recipe_id, user_id, author_name, username, avatar_url, rating, comment_text, is_seed, created_at
 		FROM recipe_comments
 		WHERE recipe_id = $1
@@ -238,7 +238,7 @@ func (r *RecipeRepository) ListComments(ctx context.Context, recipeID string) ([
 
 func (r *RecipeRepository) AddComment(ctx context.Context, c models.RecipeComment) (*models.RecipeComment, error) {
 	var created models.RecipeComment
-	err := r.db.QueryRowContext(ctx, `
+	err := session(ctx, r.db).QueryRowContext(ctx, `
 		INSERT INTO recipe_comments (recipe_id, user_id, author_name, username, avatar_url, rating, comment_text, is_seed)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)
 		RETURNING id, recipe_id, user_id, author_name, username, avatar_url, rating, comment_text, is_seed, created_at
@@ -253,7 +253,7 @@ func (r *RecipeRepository) AddComment(ctx context.Context, c models.RecipeCommen
 }
 
 func (r *RecipeRepository) DeleteComment(ctx context.Context, userID, recipeID, commentID string) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := session(ctx, r.db).ExecContext(ctx, `
 		DELETE FROM recipe_comments
 		WHERE id = $1 AND recipe_id = $2 AND user_id = $3 AND is_seed = FALSE
 	`, commentID, recipeID, userID)

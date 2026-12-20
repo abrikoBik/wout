@@ -1,1 +1,28 @@
 /* App-level resets — most global styles live in index.css */
+
+.sync-status {
+  position: sticky;
+  top: 0;
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px 14px 10px;
+  background: #162010;
+  color: #dcebcc;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.sync-status button {
+  background: transparent;
+  color: #9af65b;
+  border: 1px solid currentColor;
+  padding: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .sync-status { padding-top: 98px; }
+}

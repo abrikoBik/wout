@@ -33,3 +33,8 @@
   opacity: 0.85;
   filter: drop-shadow(0 0 16px rgba(100, 255, 30, 0.75));
 }
+
+@media (max-width: 768px) {
+  .anatomyImg { height: min(193vw, 740px); }
+  .imageWrapper { margin-top: 0; }
+}

@@ -55,7 +55,10 @@ func main() {
 	nutritionHandler := handler.NewNutritionHandler(nutritionRepo)
 	recipeHandler := handler.NewRecipeHandler(recipeRepo, userRepo)
 
-	requireAuth := middleware.RequireAuth(cfg.JWTSecret)
+	authenticate := middleware.RequireAuth(cfg.JWTSecret)
+	requireAuth := func(next http.HandlerFunc) http.HandlerFunc {
+		return authenticate(middleware.OfflineWrite(db, next))
+	}
 
 	mux := http.NewServeMux()
 

@@ -1,3 +1,4 @@
+import SyncStatus from './components/ui/SyncStatus'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { PlanProvider } from './context/PlanContext'
@@ -38,6 +39,7 @@ function App() {
       <PlanProvider>
         <BrowserRouter>
           <Header />
+          <SyncStatus />
           <Routes>
             {/* Авторизация и регистрация */}
             <Route path="/auth" element={<Auth initialMode="login" />} />

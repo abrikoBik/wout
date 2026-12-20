@@ -1,3 +1,5 @@
+import { localRequest } from './offline'
+import { readLocal, writeLocal } from './storage'
 import { apiRequest } from './client'
 
 export const authApi = {
@@ -8,35 +10,46 @@ export const authApi = {
 }
 
 export const profileApi = {
-  getProfile: () => apiRequest('/api/v1/profile'),
+  getProfile: () => localRequest('/api/v1/profile'),
   updateProfile: (payload) =>
-    apiRequest('/api/v1/profile', { method: 'PATCH', body: payload }),
-  listMeasurements: () => apiRequest('/api/v1/profile/measurements'),
+    localRequest('/api/v1/profile', { method: 'PATCH', body: payload }),
+  listMeasurements: () => localRequest('/api/v1/profile/measurements'),
   addMeasurement: (payload) =>
-    apiRequest('/api/v1/profile/measurements', { method: 'POST', body: payload }),
-  listRecords: () => apiRequest('/api/v1/profile/records'),
+    localRequest('/api/v1/profile/measurements', { method: 'POST', body: payload }),
+  listRecords: () => localRequest('/api/v1/profile/records'),
   addRecord: (payload) =>
-    apiRequest('/api/v1/profile/records', { method: 'POST', body: payload }),
+    localRequest('/api/v1/profile/records', { method: 'POST', body: payload }),
   deleteRecord: (id) =>
-    apiRequest(`/api/v1/profile/records/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    localRequest(`/api/v1/profile/records/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   listActivity: (days = 28) =>
-    apiRequest(`/api/v1/profile/activity?days=${days}`),
+    localRequest(`/api/v1/profile/activity?days=${days}`),
   toggleActivity: (date) =>
-    apiRequest(`/api/v1/profile/activity/${encodeURIComponent(date)}/toggle`, { method: 'POST' }),
+    localRequest(`/api/v1/profile/activity/${encodeURIComponent(date)}/toggle`, { method: 'POST' }),
 }
 
 export const workoutApi = {
   listMuscles: () => apiRequest('/api/v1/muscles', { auth: false }),
-  listExercises: (muscleGroup = '') => {
-    const q = muscleGroup ? `?muscleGroup=${encodeURIComponent(muscleGroup)}` : ''
-    return apiRequest(`/api/v1/exercises${q}`, { auth: false })
+  async listExercises(muscleGroup = '') {
+    const key = 'wout_exercises'
+    let items
+    try {
+      items = readLocal(key)
+      if (!items || navigator.onLine) items = await apiRequest('/api/v1/exercises', { auth: false })
+      if (Array.isArray(items)) writeLocal(key, items)
+    } catch (error) {
+      items = readLocal(key)
+      if (!items) throw error
+    }
+    return muscleGroup ? items.filter(item => item.muscleGroup === muscleGroup) : items
   },
-  getExercise: (id) =>
-    apiRequest(`/api/v1/exercises/${encodeURIComponent(id)}`, { auth: false }),
+  async getExercise(id) {
+    const cached = readLocal('wout_exercises')?.find(item => item.id === id)
+    return cached || apiRequest(`/api/v1/exercises/${encodeURIComponent(id)}`, { auth: false })
+  },
   listPlans: () => apiRequest('/api/v1/plans'),
   getPlan: (id) => apiRequest(`/api/v1/plans/${encodeURIComponent(id)}`),
-  createPlan: (payload) =>
-    apiRequest('/api/v1/plans', { method: 'POST', body: payload }),
+  createPlan: (payload, key) =>
+    apiRequest('/api/v1/plans', { method: 'POST', body: payload, headers: { 'Idempotency-Key': key } }),
   updatePlan: (id, payload) =>
     apiRequest(`/api/v1/plans/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
   deletePlan: (id) =>
@@ -44,20 +57,20 @@ export const workoutApi = {
 }
 
 export const nutritionApi = {
-  getGoals: () => apiRequest('/api/v1/nutrition/goals'),
+  getGoals: () => localRequest('/api/v1/nutrition/goals'),
   updateGoals: (payload) =>
-    apiRequest('/api/v1/nutrition/goals', { method: 'PUT', body: payload }),
-  listPresets: () => apiRequest('/api/v1/nutrition/presets'),
+    localRequest('/api/v1/nutrition/goals', { method: 'PUT', body: payload }),
+  listPresets: () => localRequest('/api/v1/nutrition/presets'),
   listDays: (from, to) =>
-    apiRequest(`/api/v1/nutrition/days?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    localRequest(`/api/v1/nutrition/days?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   getDay: (date) =>
-    apiRequest(`/api/v1/nutrition/days/${encodeURIComponent(date)}`),
+    localRequest(`/api/v1/nutrition/days/${encodeURIComponent(date)}`),
   toggleWorkoutDay: (date) =>
-    apiRequest(`/api/v1/nutrition/days/${encodeURIComponent(date)}/toggle-workout`, { method: 'POST' }),
+    localRequest(`/api/v1/nutrition/days/${encodeURIComponent(date)}/toggle-workout`, { method: 'POST' }),
   addMealEntry: (date, payload) =>
-    apiRequest(`/api/v1/nutrition/days/${encodeURIComponent(date)}/meals`, { method: 'POST', body: payload }),
+    localRequest(`/api/v1/nutrition/days/${encodeURIComponent(date)}/meals`, { method: 'POST', body: payload }),
   deleteMealEntry: (entryId) =>
-    apiRequest(`/api/v1/nutrition/meals/${encodeURIComponent(entryId)}`, { method: 'DELETE' }),
+    localRequest(`/api/v1/nutrition/meals/${encodeURIComponent(entryId)}`, { method: 'DELETE' }),
 }
 
 export const recipeApi = {
@@ -67,21 +80,21 @@ export const recipeApi = {
     if (difficulty) params.set('difficulty', String(difficulty))
     if (q.trim()) params.set('q', q.trim())
     const qs = params.toString()
-    return apiRequest(`/api/v1/recipes${qs ? `?${qs}` : ''}`, { auth: false })
+    return localRequest(`/api/v1/recipes${qs ? `?${qs}` : ''}`, { auth: false })
   },
-  get: (id) => apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}`, { auth: false }),
-  create: (payload) => apiRequest('/api/v1/recipes', { method: 'POST', body: payload }),
+  get: (id) => localRequest(`/api/v1/recipes/${encodeURIComponent(id)}`, { auth: false }),
+  create: (payload) => localRequest('/api/v1/recipes', { method: 'POST', body: payload }),
   updateImage: (id, image) =>
-    apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}/image`, {
+    localRequest(`/api/v1/recipes/${encodeURIComponent(id)}/image`, {
       method: 'PATCH',
       body: { image },
     }),
   listComments: (id) =>
-    apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}/comments`, { auth: false }),
+    localRequest(`/api/v1/recipes/${encodeURIComponent(id)}/comments`, { auth: false }),
   addComment: (id, payload) =>
-    apiRequest(`/api/v1/recipes/${encodeURIComponent(id)}/comments`, { method: 'POST', body: payload }),
+    localRequest(`/api/v1/recipes/${encodeURIComponent(id)}/comments`, { method: 'POST', body: payload }),
   deleteComment: (recipeId, commentId) =>
-    apiRequest(
+    localRequest(
       `/api/v1/recipes/${encodeURIComponent(recipeId)}/comments/${encodeURIComponent(commentId)}`,
       { method: 'DELETE' }
     ),

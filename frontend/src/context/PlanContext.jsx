@@ -1,3 +1,5 @@
+import { getAuthToken } from '../api/client'
+import { readLocal, writeLocal } from '../api/storage'
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from './AuthContext'
@@ -46,117 +48,108 @@ function serializeDaysForApi(title, days) {
 }
 
 export function PlanProvider({ children }) {
-  const { isAuthenticated } = useAuth()
-  const [planId, setPlanId] = useState(null)
-  const [planTitle, setPlanTitleState] = useState('Мой тренировочный план')
-  const [activeDay, setActiveDay] = useState(0)
-  const [days, setDays] = useState([{ name: 'День 1', exercises: [] }])
-  const [activeMuscles, setActiveMuscles] = useState([])
-  const [isPlanLoading, setIsPlanLoading] = useState(false)
-  const [prevAuth, setPrevAuth] = useState(isAuthenticated)
+  const { profile, initialPlans } = useAuth()
+  return (
+    <UserPlan key={profile?.id} userId={profile?.id} plans={initialPlans}>
+      {children}
+    </UserPlan>
+  )
+}
 
-  const planIdRef = useRef(planId)
+function UserPlan({ children, userId, plans }) {
+  const key = 'wout_plan_' + userId
+  const [token] = useState(getAuthToken)
+  const [initial] = useState(() => {
+    const local = readLocal(key)
+    if (local?.pending || !plans) return local
+    const plan = plans.find(p => p.isActive) || plans[0]
+    return { id: plan?.id, title: plan?.title, days: mapServerPlanToDays(plan) }
+  })
+  const [planId, setPlanId] = useState(initial?.id)
+  const [planTitle, setPlanTitleState] = useState(initial?.title || 'Мой тренировочный план')
+  const [activeDay, setActiveDay] = useState(0)
+  const [days, setDays] = useState(initial?.days || mapServerPlanToDays(null))
+  const [activeMuscles, setActiveMuscles] = useState([])
+  const [syncMessage, setSyncMessage] = useState(
+    initial?.pending ? 'План на устройстве. Ожидается синхронизация' : ''
+  )
   const planTitleRef = useRef(planTitle)
   const daysRef = useRef(days)
-  const saveChainRef = useRef(Promise.resolve())
-  const debounceTimerRef = useRef(null)
+  const draft = useRef(initial)
+  const timer = useRef(null)
+  const chain = useRef(Promise.resolve())
 
-  if (prevAuth !== isAuthenticated) {
-    setPrevAuth(isAuthenticated)
-    if (!isAuthenticated) {
-      setPlanId(null)
-      setPlanTitleState('Мой тренировочный план')
-      setDays([{ name: 'День 1', exercises: [] }])
-      setActiveDay(0)
-      setIsPlanLoading(false)
-    } else {
-      setIsPlanLoading(true)
+  const sync = useCallback(function sync() {
+    chain.current = chain.current.then(async () => {
+      const current = draft.current
+      if (!current?.pending || token !== getAuthToken() || !navigator.onLine) return
+      try {
+        if (!current.id && !current.creation) {
+          current.creation = { key: crypto.randomUUID(), payload: serializeDaysForApi(current.title, current.days) }
+          writeLocal(key, current)
+        }
+        const payload = serializeDaysForApi(current.title, current.days)
+        const saved = current.id
+          ? await workoutApi.updatePlan(current.id, payload)
+          : await workoutApi.createPlan(current.creation.payload, current.creation.key)
+        if (!saved?.id) throw new Error('Сервер не подтвердил сохранение')
+        // Edits made during the request still need sending, now with the server ID.
+        const pending = draft.current !== current || (!current.id && JSON.stringify(payload) !== JSON.stringify(current.creation.payload))
+        draft.current = { ...draft.current, id: saved.id, pending }
+        delete draft.current.creation
+        setPlanId(saved.id)
+        const stored = writeLocal(key, draft.current)
+        if (!stored) setSyncMessage('Не удалось обновить копию на устройстве')
+        else if (!pending) setSyncMessage('')
+        if (pending) setTimeout(sync, 0)
+      } catch (error) {
+        if (error.status === 401) setSyncMessage('Для синхронизации войдите снова')
+        else if (error.status) setSyncMessage('Сервер не сохранил план. Повторите сохранение.')
+      }
+    })
+    return chain.current
+  }, [key, token])
+
+  const cacheInitialPlan = useCallback(() => {
+    if (initial && !initial.pending && !writeLocal(key, initial)) {
+      setSyncMessage('Не удалось сохранить копию на устройстве')
     }
-  }
+  }, [initial, key])
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      planIdRef.current = null
-      planTitleRef.current = 'Мой тренировочный план'
-      daysRef.current = [{ name: 'День 1', exercises: [] }]
-      return
-    }
-
-    let cancelled = false
-    workoutApi
-      .listPlans()
-      .then((plans) => {
-        if (cancelled || !Array.isArray(plans) || plans.length === 0) return
-        const active = plans.find((p) => p.isActive) || plans[0]
-        const mapped = mapServerPlanToDays(active)
-        planIdRef.current = active.id
-        planTitleRef.current = active.title || 'Мой тренировочный план'
-        daysRef.current = mapped
-        setPlanId(active.id)
-        setPlanTitleState(planTitleRef.current)
-        setDays(mapped)
-        setActiveDay(0)
-      })
-      .catch((err) => {
-        console.error('Failed to load workout plans:', err)
-      })
-      .finally(() => {
-        if (!cancelled) setIsPlanLoading(false)
-      })
-
+    if (!userId) return
+    workoutApi.listExercises().catch(() => {})
+    cacheInitialPlan()
+    sync()
+    window.addEventListener('online', sync)
+    window.addEventListener('focus', sync)
+    window.addEventListener('pageshow', sync)
+    const retry = setInterval(sync, 30000)
     return () => {
-      cancelled = true
+      clearTimeout(timer.current)
+      clearInterval(retry)
+      window.removeEventListener('online', sync)
+      window.removeEventListener('focus', sync)
+      window.removeEventListener('pageshow', sync)
     }
-  }, [isAuthenticated])
+  }, [userId, cacheInitialPlan, sync])
 
-  const enqueuePersist = useCallback(
-    (nextTitle, nextDays) => {
-      if (!isAuthenticated) {
-        return Promise.resolve({ ok: false, error: 'Требуется вход в аккаунт' })
-      }
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current)
-        debounceTimerRef.current = null
-      }
-
-      const task = saveChainRef.current.then(async () => {
-        const payload = serializeDaysForApi(nextTitle, nextDays)
-        const currentId = planIdRef.current
-        const saved = currentId
-          ? await workoutApi.updatePlan(currentId, payload)
-          : await workoutApi.createPlan(payload)
-        if (saved?.id) {
-          planIdRef.current = saved.id
-          setPlanId(saved.id)
-        }
-        return { ok: true, plan: saved }
-      })
-
-      // Keep chain alive even if one save fails
-      saveChainRef.current = task.catch((err) => {
-        console.error('Plan sync failed:', err)
-      })
-
-      return task.catch((err) => ({
-        ok: false,
-        error: err.message || 'Не удалось сохранить план',
-      }))
-    },
-    [isAuthenticated]
-  )
+  const enqueuePersist = useCallback((title, nextDays, delay = 0) => {
+    if (!userId || token !== getAuthToken()) return { ok: false, error: 'Войдите снова' }
+    clearTimeout(timer.current)
+    draft.current = { id: draft.current?.id, creation: draft.current?.creation, title, days: nextDays, pending: true }
+    const stored = writeLocal(key, draft.current)
+    setSyncMessage(stored
+      ? 'План на устройстве. Ожидается синхронизация'
+      : 'Не удалось сохранить план на устройстве')
+    if (delay) timer.current = setTimeout(sync, delay)
+    else sync()
+    return { ok: stored, error: stored ? null : 'Проверьте свободное место на устройстве' }
+  }, [key, sync, userId, token])
 
   const scheduleDebouncedPersist = useCallback(
-    (nextTitle, nextDays) => {
-      if (!isAuthenticated) return
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current)
-      }
-      debounceTimerRef.current = setTimeout(() => {
-        debounceTimerRef.current = null
-        enqueuePersist(nextTitle, nextDays)
-      }, 400)
-    },
-    [isAuthenticated, enqueuePersist]
+    (title, nextDays) => enqueuePersist(title, nextDays, 400),
+    [enqueuePersist]
   )
 
   const setPlanTitle = useCallback(
@@ -376,7 +369,7 @@ export function PlanProvider({ children }) {
     <PlanContext.Provider
       value={{
         planId,
-        isPlanLoading,
+        syncMessage,
         planTitle,
         setPlanTitle,
         activeDay,

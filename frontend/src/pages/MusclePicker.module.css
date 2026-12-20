@@ -116,7 +116,7 @@
 
   .anatomy {
     height: 130vh;
-    max-height: 760px;
+    max-height: min(760px, 193vw);
   }
 
   .muscleBadge {
