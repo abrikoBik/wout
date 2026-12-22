@@ -125,6 +125,7 @@
 
 /* ── Days Navigation Tabs ─────────────────────────────── */
 .dayTabsRow {
+  flex-wrap: wrap;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -133,7 +134,7 @@
 }
 
 .dayTabWrapper {
-  flex: 1;
+  flex: 1 0 92px;
   display: flex;
   align-items: center;
   position: relative;
